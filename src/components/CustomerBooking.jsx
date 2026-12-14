@@ -32,7 +32,39 @@ const INITIAL_FORM = {
   notes: '',
 };
 
+function FestivalPoster() {
+  const [paused, setPaused] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  function followPointer(event) {
+    if (paused || event.pointerType !== 'mouse') return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = (event.clientX - rect.left) / rect.width - 0.5;
+    const y = (event.clientY - rect.top) / rect.height - 0.5;
+    event.currentTarget.style.setProperty('--tilt', (x * 18) + 'deg');
+    event.currentTarget.style.setProperty('--lift', (y * 35) + 'px');
+  }
+
+  return (
+    <section className="poster" data-paused={paused} onPointerMove={followPointer}>
+      <div className="festival-type" aria-hidden="true">
+        <span>年年</span><span>糕升</span>
+      </div>
+      <div className="platter">
+        <img src="/turnip-cake.jpg" alt="香煎蘿蔔糕配 XO 醬，食用示意圖" />
+        <svg viewBox="0 0 400 400" aria-hidden="true">
+          <defs><path id="rim" d="M200 200m-178 0a178 178 0 1 1 356 0a178 178 0 1 1 -356 0"/></defs>
+          <text><textPath href="#rim" textLength="1117">香港手工蘿蔔糕　✳　新春限定　✳　香港手工蘿蔔糕　✳　新春限定　✳　</textPath></text>
+        </svg>
+      </div>
+      <div className="festival-actions">
+        <a href="#menu">選購糕點 ↓</a>
+        <button type="button" onClick={() => setPaused(!paused)}>{paused ? '播放動畫' : '暫停動畫'}</button>
+      </div>
+    </section>
+  );
+}
+
 export default function CustomerBooking() {
+  const showcase = new URLSearchParams(window.location.search).has('showcase');
   const [activeTab, setActiveTab] = useState('book'); // 'book' | 'lookup'
   const [form, setForm] = useState(INITIAL_FORM);
   const [errors, setErrors] = useState({});
@@ -187,7 +219,7 @@ export default function CustomerBooking() {
   }
 
   return (
-    <div className="shop">
+    <div className={showcase ? 'shop festival' : 'shop kitchen'}>
       <div role="status" className="sr-only">{statusAnnouncement}</div>
       <header className="shop-head">
         <strong className="font-serif-tc">香港手工蘿蔔糕</strong>
@@ -507,10 +539,12 @@ export default function CustomerBooking() {
           noValidate
           className="booking"
         >
-          <section className="menu">
+          {showcase && <FestivalPoster />}
+          <section className="menu" id="menu">
             <figure>
               <img src="/turnip-cake.jpg" alt="香煎蘿蔔糕配 XO 醬，食用示意圖" fetchPriority="high" />
               <figcaption>食用示意圖</figcaption>
+              {!showcase && <span className="seal" aria-hidden="true">新春<br />手作</span>}
             </figure>
             <div className="selection">
               <h1 className="font-serif-tc">新春糕點預訂</h1>

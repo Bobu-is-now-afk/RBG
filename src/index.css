@@ -157,3 +157,122 @@ body:has(.shop), body:has(.shop) #root > div, body:has(.shop) footer {
   .shop-head nav { gap: 8px; }
   .shop-head strong { font-size: 15px; }
 }
+
+/* Kitchen storefront */
+.shop .continue { border-radius: 40px; padding-inline: 26px; }
+.shop .products, .shop .products > div { border: none; }
+.shop .products > div + div { border-top: 1px dashed #b1c2b9; }
+.shop .products { margin-top: 18px; }
+.shop .buy button { border-radius: 50%; transition: background .2s, color .2s; }
+.shop .buy button:enabled:hover { background: #095447; color: white; }
+.kitchen .menu { padding-top: 16px; }
+.kitchen .menu img {
+  border-radius: 48% 52% 42% 58% / 54% 37% 63% 46%;
+  object-position: 45% center;
+}
+.kitchen figure::before {
+  content: '';
+  position: absolute;
+  inset: 3% 1% 0;
+  background: #e6ecdb;
+  border-radius: 54% 46% 62% 38% / 40% 55% 45% 60%;
+  transform: rotate(-12deg);
+}
+.kitchen figcaption { right: 7%; color: #53665b; text-shadow: none; bottom: 0; }
+.seal {
+  position: absolute;
+  top: 5%;
+  right: 4%;
+  background: #a33a20;
+  color: #fff7db;
+  font: bold 24px/1.16 'Noto Serif TC',serif;
+  letter-spacing: .08em;
+  padding: 18px;
+  transform: rotate(12deg);
+  border-radius: 50%;
+  outline: 1px solid #fff7db;
+  outline-offset: -6px;
+}
+.shop .checkout aside > div:first-child { border-radius: 32px 32px 12px 12px; }
+.shop .checkout button[type=submit] { border-radius: 40px; }
+.shop .checkout :is(select,textarea) { border-radius: 12px; }
+@media (max-width: 960px) {
+  .seal { font-size: 16px; padding: 13px; top: 0; }
+  .kitchen .menu { padding-top: 0; }
+  .kitchen figcaption { right: 0; font-size: 10px; }
+}
+
+/* Festival edition */
+body:has(.festival) #root > div { background: #fff4d8; }
+.festival { --red: #b51a0a; --gold: #ffe580; }
+.festival .shop-head { color: var(--red); }
+.poster {
+  position: relative;
+  isolation: isolate;
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  height: clamp(560px,calc(100svh - 88px),1000px);
+  overflow: hidden;
+  background: var(--red);
+  color: var(--gold);
+}
+body:has(.poster) { overflow-x: clip; }
+.poster::before {
+  content: '';
+  position: absolute;
+  width: 150vmax; height: 150vmax; left: 50%; top: 50%; translate: -50% -50%;
+  background: repeating-conic-gradient(#ff68452e 0deg 5deg, transparent 5deg 10deg);
+  animation: revolve 110s linear infinite;
+}
+.festival-type {
+  position: absolute;
+  inset: 0 3% 9%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font: 900 min(21vw,37svh)/1 'Noto Serif TC',serif;
+  text-shadow: .025em .025em #7d1006;
+}
+.festival-type span { writing-mode: vertical-rl; animation: arrive .85s both; }
+.festival-type span + span { animation-delay: .18s; }
+.platter {
+  position: absolute;
+  width: min(50vw,73svh,740px);
+  aspect-ratio: 1;
+  left: 50%;
+  top: 45%;
+  transform: translate(-50%, -50%) translateY(var(--lift,0px)) rotate(var(--tilt,0deg));
+  transition: transform .6s ease-out;
+}
+.platter img {
+  position: absolute;
+  inset: 8%;
+  width: 84%;
+  height: 84%;
+  object-fit: cover;
+  border-radius: 50%;
+  box-shadow: 0 20px 50px #53060077;
+  animation: serve 1.15s cubic-bezier(.2,.8,.25,1) both;
+}
+.platter svg { position: absolute; width: 100%; fill: var(--gold); font-size: 19px; font-weight: bold; animation: revolve 42s linear infinite; }
+.festival-actions { position: absolute; inset: auto 0 4%; display: flex; justify-content: center; align-items: center; }
+.festival-actions a { border-radius: 100%; padding: 16px 40px; background: var(--gold); color: #911706; font-size: 20px; font-weight: bold; transform: rotate(-5deg); transition: transform .25s; }
+.festival-actions a:hover { transform: rotate(4deg) scale(1.1); }
+.festival-actions button { position: absolute; right: 4%; color: white; font-size: 14px; padding: 12px 0; }
+.festival .menu { margin-top: 64px; }
+.festival .menu img { border-radius: 50% 50% 8% 8%; }
+.festival .selection h1 { color: var(--red); }
+.festival .continue { background: var(--red); }
+@keyframes revolve { to { transform: rotate(360deg); } }
+@keyframes arrive { from { opacity: 0; transform: translateY(28%) rotate(9deg); } }
+@keyframes serve { from { opacity: 0; transform: scale(.3) rotate(-60deg); } }
+.poster[data-paused=true]::before, .poster[data-paused=true] svg { animation-play-state: paused; }
+.poster[data-paused=true] :is(img,span) { animation: none; }
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  .poster { height: clamp(600px,calc(100svh - 64px),1100px); }
+  .festival-type { inset: 2% 0 13%; flex-direction: column; font-size: min(31vw,18svh); }
+  .festival-type span { writing-mode: horizontal-tb; }
+  .platter { width: min(90vw,49svh); top: 44.5%; }
+  .festival-actions a { padding: 12px 24px; font-size: 17px; }
+  .festival-actions button { font-size: 12px; }
+}
