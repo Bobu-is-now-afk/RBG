@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --color-bg-canvas: #F7F4EE;
+    --color-bg-surface: #FFFDF9;
+    --color-bg-hover: #EFECE5;
+    --color-text-primary: #1A1816;
+    --color-text-secondary: #5C554E;
+    --color-rule-subtle: #D8D1C5;
+    --color-border-control: #827A6F;
+    --color-border-strong: #1A1816;
+    --color-accent-solid: #8E241E;
+    --color-accent-hover: #731C17;
+    --color-accent-text: #8E241E;
+    --color-accent-on-solid: #FFFDF9;
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-padding-block-start: 4.5rem;
+  }
+
+  body {
+    font-family: 'Noto Sans TC', 'PingFang HK', 'Microsoft JhengHei', sans-serif;
+    background-color: var(--color-bg-canvas);
+    color: var(--color-text-primary);
+    line-height: 1.55;
+  }
+
+  h1, h2, h3, h4 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  a, button, summary {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent-solid);
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled):active {
+    transform: scale(0.98);
+  }
+
+  .font-serif-tc {
+    font-family: 'Noto Serif TC', 'Noto Sans TC', serif;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .editorial-link {
+    text-underline-position: from-font;
+    text-decoration-thickness: from-font;
+    text-underline-offset: 4px;
+  }
+
+  .overscroll-contain-panel {
+    overscroll-behavior: contain;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
