@@ -67,7 +67,13 @@ export default function CustomerBooking() {
 
   function updateQty(field, nextVal) {
     const parsed = Math.max(0, Math.min(500, Number.parseInt(nextVal, 10) || 0));
-    setForm((prev) => ({ ...prev, [field]: parsed }));
+    setForm((prev) => {
+      if (field === 'xoQty' && parsed < 8 && prev.deliveryZone === 'outside_island') {
+        setStatusAnnouncement('XO醬少於 8 罐，請重新選擇港島區車站');
+        return { ...prev, xoQty: parsed, deliveryZone: 'hk_island', mtrLine: '港島綫', station: '' };
+      }
+      return { ...prev, [field]: parsed };
+    });
     setErrors((prev) => ({ ...prev, quantity: undefined, deliveryZone: undefined }));
   }
 
@@ -181,156 +187,15 @@ export default function CustomerBooking() {
   }
 
   return (
-    <div className="mx-auto max-w-[1400px] px-5 py-8 sm:px-8 lg:py-12">
-      {/* Persistent polite live region for announcements */}
-      <div role="status" aria-live="polite" className="sr-only">
-        {statusAnnouncement}
-      </div>
-
-      {/* Asymmetric Editorial Masthead */}
-      <section className="grid gap-8 border-b border-[var(--color-border-strong)] pb-8 lg:grid-cols-12 lg:items-end">
-        <div className="min-w-0 lg:col-span-7">
-          <div className="text-xs font-medium tracking-[0.18em] text-[var(--color-accent-text)]">
-            季節限定手作預約・二零二七
-          </div>
-          <h1 className="font-serif-tc mt-3 text-4xl font-bold leading-[1.12] tracking-[-0.02em] text-[var(--color-text-primary)] sm:text-5xl lg:text-6xl">
-            自家製傳統蘿蔔糕
-          </h1>
-          <p className="mt-4 max-w-[65ch] text-sm leading-[1.6] text-[var(--color-text-secondary)] sm:text-base">
-            選用清甜白蘿蔔手切絲，配以足料臘腸、瑤柱與蝦米每日新鮮蒸製。港島區港鐵站站內交收免費，XO醬滿 8 罐可安排港島綫以外交收（每單加 HK$50）；七件或以下免費預訂，八件或以上需付兩成五（25%）訂金確認訂單。提交後我們會經 WhatsApp 與你確認訂單。
-          </p>
-        </div>
-
-        {/* Right Masthead Metadata Ledger */}
-        <div className="border-t border-[var(--color-rule-subtle)] pt-5 lg:col-span-5 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
-          <dl className="divide-y divide-[var(--color-rule-subtle)] text-xs sm:text-sm">
-            <div className="flex justify-between gap-4 py-2.5">
-              <dt className="shrink-0 text-[var(--color-text-secondary)]">期間限定取糕</dt>
-              <dd className="text-right font-medium tabular-nums text-[var(--color-text-primary)]">
-                1月23日 — 2月5日
-              </dd>
-            </div>
-            <div className="flex justify-between gap-4 py-2.5">
-              <dt className="shrink-0 text-[var(--color-text-secondary)]">交收方式</dt>
-              <dd className="text-right font-medium text-[var(--color-text-primary)]">
-                港島區站內交收免費
-              </dd>
-            </div>
-            <div className="flex justify-between gap-4 py-2.5">
-              <dt className="shrink-0 text-[var(--color-text-secondary)]">訂金安排</dt>
-              <dd className="text-right font-medium text-[var(--color-text-primary)]">
-                7件或以下免訂金・8件或以上收25%訂金
-              </dd>
-            </div>
-            <div className="flex justify-between gap-4 py-2.5">
-              <dt className="shrink-0 text-[var(--color-text-secondary)]">確認方式</dt>
-              <dd className="text-right font-medium text-[var(--color-text-primary)]">
-                提交後經 WhatsApp 確認訂單
-              </dd>
-            </div>
-          </dl>
-        </div>
-      </section>
-
-      {/* Prominent Full-Width Two-Column Mode Index Switcher */}
-      <nav
-        aria-label="顧客功能切換"
-        className="grid grid-cols-1 border-x border-b border-[var(--color-border-strong)] sm:grid-cols-2"
-      >
-        <button
-          type="button"
-          onClick={() => setActiveTab('book')}
-          aria-pressed={activeTab === 'book'}
-          className={`flex min-h-[76px] items-center justify-between gap-4 border-b border-[var(--color-border-strong)] px-5 py-4 text-left transition-colors duration-150 sm:border-b-0 sm:border-r sm:px-6 sm:py-5 ${
-            activeTab === 'book'
-              ? 'bg-[var(--color-accent-solid)] text-[var(--color-accent-on-solid)]'
-              : 'bg-[var(--color-bg-surface)] text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)]'
-          }`}
-        >
-          <div className="min-w-0">
-            <div className="flex items-baseline gap-2.5">
-              <span
-                className={`font-serif-tc shrink-0 text-sm font-bold tracking-[0.05em] ${
-                  activeTab === 'book'
-                    ? 'text-[var(--color-bg-canvas)]'
-                    : 'text-[var(--color-accent-text)]'
-                }`}
-              >
-                01
-              </span>
-              <span className="font-serif-tc text-lg font-bold leading-[1.25] sm:text-xl">
-                填寫面交預約表
-              </span>
-            </div>
-            <p
-              className={`mt-1 text-xs leading-[1.5] ${
-                activeTab === 'book'
-                  ? 'text-[var(--color-bg-canvas)]'
-                  : 'text-[var(--color-text-secondary)]'
-              }`}
-            >
-              選購大／小底蘿蔔糕、指定取糕日期及港鐵站面交地點
-            </p>
-          </div>
-          <span
-            aria-hidden="true"
-            className={`shrink-0 text-xs font-medium tracking-wide ${
-              activeTab === 'book'
-                ? 'text-[var(--color-accent-on-solid)]'
-                : 'text-[var(--color-accent-text)]'
-            }`}
-          >
-            {activeTab === 'book' ? '● 進行中' : '前往預約 →'}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('lookup')}
-          aria-pressed={activeTab === 'lookup'}
-          className={`flex min-h-[76px] items-center justify-between gap-4 px-5 py-4 text-left transition-colors duration-150 sm:px-6 sm:py-5 ${
-            activeTab === 'lookup'
-              ? 'bg-[var(--color-accent-solid)] text-[var(--color-accent-on-solid)]'
-              : 'bg-[var(--color-bg-surface)] text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)]'
-          }`}
-        >
-          <div className="min-w-0">
-            <div className="flex items-baseline gap-2.5">
-              <span
-                className={`font-serif-tc shrink-0 text-sm font-bold tracking-[0.05em] ${
-                  activeTab === 'lookup'
-                    ? 'text-[var(--color-bg-canvas)]'
-                    : 'text-[var(--color-accent-text)]'
-                }`}
-              >
-                02
-              </span>
-              <span className="font-serif-tc text-lg font-bold leading-[1.25] sm:text-xl">
-                查詢預約訂單狀態
-              </span>
-            </div>
-            <p
-              className={`mt-1 text-xs leading-[1.5] ${
-                activeTab === 'lookup'
-                  ? 'text-[var(--color-bg-canvas)]'
-                  : 'text-[var(--color-text-secondary)]'
-              }`}
-            >
-              輸入訂單編號及手提電話，即時查看製作與交收進度
-            </p>
-          </div>
-          <span
-            aria-hidden="true"
-            className={`shrink-0 text-xs font-medium tracking-wide ${
-              activeTab === 'lookup'
-                ? 'text-[var(--color-accent-on-solid)]'
-                : 'text-[var(--color-accent-text)]'
-            }`}
-          >
-            {activeTab === 'lookup' ? '● 查詢中' : '立即查詢 →'}
-          </span>
-        </button>
-      </nav>
+    <div className="shop">
+      <div role="status" className="sr-only">{statusAnnouncement}</div>
+      <header className="shop-head">
+        <strong className="font-serif-tc">香港手工蘿蔔糕</strong>
+        <nav aria-label="顧客功能">
+          <button type="button" aria-pressed={activeTab === 'book'} onClick={() => setActiveTab('book')}>預訂</button>
+          <button type="button" aria-pressed={activeTab === 'lookup'} onClick={() => setActiveTab('lookup')}>查訂單</button>
+        </nav>
+      </header>
 
       {/* TAB 02: Order Lookup */}
       {activeTab === 'lookup' && (
@@ -553,7 +418,7 @@ export default function CustomerBooking() {
                 </dd>
               </div>
               <div className="flex justify-between gap-4 py-3">
-                <dt className="shrink-0 text-[var(--color-text-secondary)]">取糕日期及時段</dt>
+                <dt className="shrink-0 text-[var(--color-text-secondary)]">取貨日期及時段</dt>
                 <dd className="text-right font-medium text-[var(--color-text-primary)]">
                   {formatPickupDate(createdOrder.pickupDate)}・{createdOrder.timeSlot}
                 </dd>
@@ -640,25 +505,17 @@ export default function CustomerBooking() {
         <form
           onSubmit={handleSubmit}
           noValidate
-          className="mt-10 grid gap-12 lg:grid-cols-12 lg:items-start"
+          className="booking"
         >
-          {/* Left 8 Columns: Numbered Open Chapters */}
-          <div className="min-w-0 space-y-12 lg:col-span-8">
-            {/* Chapter 01: Sizes & Quantities */}
-            <section className="grid gap-6 pt-2 lg:grid-cols-12">
-              <div className="lg:col-span-4">
-                <div className="font-serif-tc text-xs font-bold tracking-[0.05em] text-[var(--color-accent-text)]">
-                  01
-                </div>
-                <h2 className="font-serif-tc mt-1 text-xl font-bold leading-[1.25] text-[var(--color-text-primary)]">
-                  選擇蘿蔔糕規格
-                </h2>
-                <p className="mt-2 text-xs leading-[1.6] text-[var(--color-text-secondary)]">
-                  可單選大底、小底或同時選購。足料臘腸瑤柱蝦米每日手工蒸製。
-                </p>
-              </div>
-
-              <div className="divide-y divide-[var(--color-rule-subtle)] border-t border-b border-[var(--color-border-strong)] lg:col-span-8">
+          <section className="menu">
+            <figure>
+              <img src="/turnip-cake.jpg" alt="香煎蘿蔔糕配 XO 醬，食用示意圖" fetchPriority="high" />
+              <figcaption>食用示意圖</figcaption>
+            </figure>
+            <div className="selection">
+              <h1 className="font-serif-tc">新春糕點預訂</h1>
+              <p>2027 年 1 月 23 日至 2 月 5 日，港鐵站面交</p>
+              <div className="products">
                 {Object.keys(PRODUCTS).map((key) => {
                   const prod = PRODUCTS[key];
                   const qtyField = key + 'Qty';
@@ -669,27 +526,12 @@ export default function CustomerBooking() {
                       key={key}
                       className="flex flex-col justify-between gap-4 py-5 sm:flex-row sm:items-center"
                     >
-                      <div className="min-w-0 max-w-sm">
-                        <div className="flex items-baseline gap-3">
-                          <label
-                            htmlFor={inputId}
-                            className="text-base font-bold text-[var(--color-text-primary)]"
-                          >
-                            {prod.name}
-                          </label>
-                          <span className="shrink-0 text-xs text-[var(--color-text-secondary)]">
-                            {prod.weightLabel}
-                          </span>
-                        </div>
-                        <p className="mt-1 text-xs leading-[1.55] text-[var(--color-text-secondary)]">
-                          {prod.description}
-                        </p>
+                      <div className="item">
+                        <label htmlFor={inputId}>{prod.name}</label>
+                        <span>{prod.weightLabel}</span>
                       </div>
-
-                      <div className="flex shrink-0 items-center justify-between gap-6 sm:justify-end">
-                        <div className="font-serif-tc text-lg font-bold tabular-nums text-[var(--color-accent-text)]">
-                          {formatHKD(prod.price)}
-                        </div>
+                      <div className="buy">
+                        <strong>{formatHKD(prod.price)}</strong>
                         <div className="flex items-center border border-[var(--color-border-strong)] bg-[var(--color-bg-surface)]">
                           <button
                             type="button"
@@ -736,16 +578,22 @@ export default function CustomerBooking() {
                   {errors.quantity}
                 </p>
               )}
-            </section>
-
-            {/* Chapter 02: Pickup Date & Time */}
+              <p className="terms">每斤 500 克。合共 8 件起收取 25% 訂金。<br />XO 醬滿 8 罐可選港島綫以外交收，每單加 HK$50。</p>
+              <a className="continue" href="#pickup">
+                <span>選擇交收時間</span>
+                <span aria-live="polite">{pricing.totalQty} 件　{formatHKD(pricing.totalAmount)}</span>
+              </a>
+            </div>
+          </section>
+          <div className="checkout" id="pickup">
+          <div className="details space-y-10">
             <section className="grid gap-6 border-t border-[var(--color-border-strong)] pt-8 lg:grid-cols-12">
               <div className="lg:col-span-4">
                 <div className="font-serif-tc text-xs font-bold tracking-[0.05em] text-[var(--color-accent-text)]">
                   02
                 </div>
                 <h2 className="font-serif-tc mt-1 text-xl font-bold leading-[1.25] text-[var(--color-text-primary)]">
-                  取糕日期及時段
+                  取貨日期及時段
                 </h2>
                 <p className="mt-2 text-xs leading-[1.6] text-[var(--color-text-secondary)]">
                   只限 1月23日 至 2月5日 期間面交取貨，請選擇日期與大約交收時段。
@@ -755,7 +603,7 @@ export default function CustomerBooking() {
               <div className="space-y-6 lg:col-span-8">
                 <fieldset>
                   <legend className="mb-2 text-xs font-medium text-[var(--color-text-secondary)]">
-                    選擇取糕日期（1月23日 – 2月5日）
+                    選擇取貨日期（1月23日 – 2月5日）
                   </legend>
                   <div className="grid grid-cols-2 border-l border-t border-[var(--color-border-control)] sm:grid-cols-4 md:grid-cols-7">
                     {PICKUP_DATES.map((d) => {
@@ -843,14 +691,14 @@ export default function CustomerBooking() {
                 <legend className="sr-only">港島區港鐵站面交地點</legend>
                 <div className="flex items-baseline justify-between gap-4">
                   <span className="text-sm font-bold text-[var(--color-text-primary)]">
-                    港島區港鐵站（站內交收）
+                    港鐵站內交收
                   </span>
                   <span className="shrink-0 text-xs font-medium tabular-nums text-[var(--color-accent-text)]">
-                    免費
+                    {pricing.deliveryFee ? formatHKD(pricing.deliveryFee) : '免費'}
                   </span>
                 </div>
                 <p className="mt-1 text-xs leading-[1.55] text-[var(--color-text-secondary)]">
-                  於所選車站站內閘口／出口面交，不設附加費及最低數量限制。
+                  請選擇交收範圍，再填寫路綫及車站。
                 </p>
 
                 <label className="mt-3 block">
@@ -910,6 +758,7 @@ export default function CustomerBooking() {
                       }
                       className="mt-1.5 min-h-[44px] w-full border border-[var(--color-border-control)] bg-[var(--color-bg-surface)] px-3 py-2 text-base text-[var(--color-text-primary)] focus:border-[var(--color-border-strong)] sm:text-sm"
                     >
+                      {!form.station && <option value="">請選擇車站</option>}
                       {(HK_ISLAND_LINES[form.mtrLine] || []).map((st) => (
                         <option key={st} value={st}>
                           {form.mtrLine} — {st}站
@@ -1084,7 +933,7 @@ export default function CustomerBooking() {
             <div className="border-t-2 border-b-2 border-[var(--color-border-strong)] bg-[var(--color-bg-surface)] p-6">
               <div className="flex items-baseline justify-between border-b border-[var(--color-rule-subtle)] pb-3">
                 <h3 className="font-serif-tc text-lg font-bold text-[var(--color-text-primary)]">
-                  預約明細單
+                  訂單明細
                 </h3>
                 <span className="text-xs tabular-nums text-[var(--color-text-secondary)]">
                   {pricing.totalQty} 件・蘿蔔糕 {pricing.totalWeightCatties} 斤（1斤 = 500克）
@@ -1109,7 +958,7 @@ export default function CustomerBooking() {
                   </dd>
                 </div>
                 <div className="flex justify-between gap-4 py-3">
-                  <dt className="text-[var(--color-text-secondary)]">取糕日期</dt>
+                  <dt className="text-[var(--color-text-secondary)]">取貨日期</dt>
                   <dd className="text-right font-medium text-[var(--color-text-primary)]">
                     {formatPickupDate(form.pickupDate)}
                   </dd>
@@ -1208,6 +1057,7 @@ export default function CustomerBooking() {
               </p>
             </div>
           </aside>
+          </div>
         </form>
       )}
     </div>
