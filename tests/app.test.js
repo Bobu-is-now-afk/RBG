@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createDatabase } from '../server/db.js';
 import { createApp } from '../server/index.js';
 import { calculateOrderPricing, validateOrderInput } from '../shared/constants.js';
 
@@ -260,4 +261,36 @@ test('API lifecycle: booking, lookup, passcode login, CMS stats, filters, and st
   } finally {
     server.close();
   }
+});
+
+test('XO meetup requires eight jars and applies one HK$50 fee per order', () => {
+  const input = {
+    customerName: 'Test',
+    phone: '91234567',
+    largeQty: 1,
+    smallQty: 1,
+    xoQty: 7,
+    pickupDate: '2027-01-23',
+    timeSlot: '10:00 - 13:00 (上午)',
+    deliveryZone: 'outside_island',
+    mtrLine: '荃灣綫',
+    station: '旺角',
+  };
+  assert.ok(validateOrderInput(input).errors.deliveryZone);
+  const { isValid, sanitized } = validateOrderInput({ ...input, xoQty: 8 });
+  assert.equal(isValid, true);
+  assert.equal(sanitized.totalWeightCatties, 4.2);
+  assert.equal(sanitized.xoSubtotal, 640);
+  assert.equal(sanitized.deliveryFee, 50);
+  assert.equal(sanitized.totalAmount, 880);
+  const store = createDatabase(':memory:');
+  try {
+    const order = store.createOrder(sanitized);
+    assert.equal(order.xoQty, 8);
+    assert.equal(order.xoSubtotal, 640);
+    assert.equal(store.updateOrder(order.id, { status: 'Confirmed' }).totalAmount, 880);
+  } finally {
+    store.db.close();
+  }
+  assert.equal(calculateOrderPricing({ xoQty: 8, deliveryZone: 'hk_island' }).totalAmount, 640);
 });

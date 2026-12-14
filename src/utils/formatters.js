@@ -103,10 +103,11 @@ export function buildOrderSummaryText(order) {
     `訂購內容：`,
   ];
   if (order.largeQty > 0) {
-    lines.push(`  ・大底（3斤）：${order.largeQty} 底（${formatHKD(order.largeSubtotal)}）`);
+    lines.push(`  ・大底（2.8斤）：${order.largeQty} 底（${formatHKD(order.largeSubtotal)}）`);
   }
+  if (order.xoQty > 0) lines.push(`  ・XO醬：${order.xoQty} 罐（${formatHKD(order.xoSubtotal)}）`);
   if (order.smallQty > 0) {
-    lines.push(`  ・小底（1斤半）：${order.smallQty} 底（${formatHKD(order.smallSubtotal)}）`);
+    lines.push(`  ・小底（1.4斤）：${order.smallQty} 底（${formatHKD(order.smallSubtotal)}）`);
   }
   lines.push(`交收日期：${formatPickupDate(order.pickupDate)}`);
   lines.push(`交收時段：${order.timeSlot}`);
@@ -129,9 +130,9 @@ export function buildOrderSummaryText(order) {
 export function buildSellerWhatsAppUrl(order) {
   const msg = [
     `你好 ${order.customerName}！我們已收到你的手工蘿蔔糕預約（訂單編號：${order.orderCode}）。`,
-    `訂購內容：${order.largeQty > 0 ? `大底(3斤) x${order.largeQty}` : ''}${
+    `訂購內容：${order.largeQty > 0 ? `大底(2.8斤) x${order.largeQty}` : ''}${
       order.largeQty > 0 && order.smallQty > 0 ? '、' : ''
-    }${order.smallQty > 0 ? `小底(1斤半) x${order.smallQty}` : ''}`,
+    }${order.smallQty > 0 ? `小底(1.4斤) x${order.smallQty}` : ''}${order.xoQty > 0 ? ` XO醬 x${order.xoQty}` : ''}`,
     `交收安排：${formatPickupDate(order.pickupDate)} ${order.timeSlot}`,
     `面交地點：港鐵${order.mtrLine ? `${order.mtrLine}` : ''}${order.station}站`,
     ...(order.requiresDeposit
@@ -150,9 +151,10 @@ export function exportOrdersToCsv(orders) {
     '顧客姓名',
     '手提電話',
     '聯絡方式',
-    '大底(3斤)數量',
-    '小底(1斤半)數量',
-    '總底數',
+    '大底(2.8斤)數量',
+    '小底(1.4斤)數量',
+    'XO醬罐數',
+    '總件數',
     '交收日期',
     '交收時段',
     '面交分類',
@@ -181,6 +183,7 @@ export function exportOrdersToCsv(orders) {
     o.contactMethod,
     o.largeQty,
     o.smallQty,
+    o.xoQty,
     o.totalQty,
     formatPickupDate(o.pickupDate),
     o.timeSlot,

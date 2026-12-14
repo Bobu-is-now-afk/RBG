@@ -23,6 +23,7 @@ const INITIAL_FORM = {
   contactMethod: 'WhatsApp',
   largeQty: 1,
   smallQty: 0,
+  xoQty: 0,
   pickupDate: PICKUP_DATES[0].value,
   timeSlot: PICKUP_TIME_SLOTS[0],
   deliveryZone: 'hk_island',
@@ -58,9 +59,10 @@ export default function CustomerBooking() {
       calculateOrderPricing({
         largeQty: form.largeQty,
         smallQty: form.smallQty,
+        xoQty: form.xoQty,
         deliveryZone: form.deliveryZone,
       }),
-    [form.largeQty, form.smallQty, form.deliveryZone]
+    [form.largeQty, form.smallQty, form.xoQty, form.deliveryZone]
   );
 
   function updateQty(field, nextVal) {
@@ -195,7 +197,7 @@ export default function CustomerBooking() {
             自家製傳統蘿蔔糕
           </h1>
           <p className="mt-4 max-w-[65ch] text-sm leading-[1.6] text-[var(--color-text-secondary)] sm:text-base">
-            選用清甜白蘿蔔手切絲，配以足料臘腸、瑤柱與蝦米每日新鮮蒸製。只限港島區港鐵站站內交收，費用全免；七件或以下免費預訂，八件或以上需付兩成五（25%）訂金確認訂單。提交後我們會經 WhatsApp 與你確認訂單。
+            選用清甜白蘿蔔手切絲，配以足料臘腸、瑤柱與蝦米每日新鮮蒸製。港島區港鐵站站內交收免費，XO醬滿 8 罐可安排港島綫以外交收（每單加 HK$50）；七件或以下免費預訂，八件或以上需付兩成五（25%）訂金確認訂單。提交後我們會經 WhatsApp 與你確認訂單。
           </p>
         </div>
 
@@ -211,7 +213,7 @@ export default function CustomerBooking() {
             <div className="flex justify-between gap-4 py-2.5">
               <dt className="shrink-0 text-[var(--color-text-secondary)]">交收方式</dt>
               <dd className="text-right font-medium text-[var(--color-text-primary)]">
-                只限港島區港鐵站站內交收（免費）
+                港島區站內交收免費
               </dd>
             </div>
             <div className="flex justify-between gap-4 py-2.5">
@@ -431,11 +433,12 @@ export default function CustomerBooking() {
                   <div className="flex justify-between gap-4 py-3">
                     <dt className="shrink-0 text-[var(--color-text-secondary)]">訂購規格與數量</dt>
                     <dd className="text-right font-medium tabular-nums text-[var(--color-text-primary)]">
-                      {lookupResult.largeQty > 0 && `大底(3斤) × ${lookupResult.largeQty}`}
+                      {lookupResult.largeQty > 0 && `大底(2.8斤) × ${lookupResult.largeQty}`}
                       {lookupResult.largeQty > 0 && lookupResult.smallQty > 0 && ' ＋ '}
-                      {lookupResult.smallQty > 0 && `小底(1斤半) × ${lookupResult.smallQty}`}
+                      {lookupResult.smallQty > 0 && `小底(1.4斤) × ${lookupResult.smallQty}`}
+                      {lookupResult.xoQty > 0 && ` XO醬 × ${lookupResult.xoQty}罐`}
                       <span className="ml-2 text-[var(--color-text-secondary)]">
-                        （共 {lookupResult.totalQty} 底）
+                        （共 {lookupResult.totalQty} 件）
                       </span>
                     </dd>
                   </div>
@@ -564,17 +567,18 @@ export default function CustomerBooking() {
               {createdOrder.largeQty > 0 && (
                 <div className="flex justify-between gap-4 py-3">
                   <dt className="text-[var(--color-text-secondary)]">
-                    大底蘿蔔糕（3斤）× {createdOrder.largeQty}
+                    大底蘿蔔糕（2.8斤）× {createdOrder.largeQty}
                   </dt>
                   <dd className="font-medium tabular-nums text-[var(--color-text-primary)]">
                     {formatHKD(createdOrder.largeSubtotal)}
                   </dd>
                 </div>
               )}
-              {createdOrder.smallQty > 0 && (
+              {createdOrder.xoQty > 0 && (<div className="flex justify-between"><dt>XO醬 × {createdOrder.xoQty}罐</dt><dd>{formatHKD(createdOrder.xoSubtotal)}</dd></div>)}
+{createdOrder.smallQty > 0 && (
                 <div className="flex justify-between gap-4 py-3">
                   <dt className="text-[var(--color-text-secondary)]">
-                    小底蘿蔔糕（1斤半）× {createdOrder.smallQty}
+                    小底蘿蔔糕（1.4斤）× {createdOrder.smallQty}
                   </dt>
                   <dd className="font-medium tabular-nums text-[var(--color-text-primary)]">
                     {formatHKD(createdOrder.smallSubtotal)}
@@ -582,8 +586,8 @@ export default function CustomerBooking() {
                 </div>
               )}
               <div className="flex justify-between gap-4 py-3">
-                <dt className="text-[var(--color-text-secondary)]">站內交收附加費</dt>
-                <dd className="font-medium tabular-nums text-[var(--color-text-primary)]">免費</dd>
+<dt className="text-[var(--color-text-secondary)]">站內交收附加費</dt>
+                <dd className="font-medium tabular-nums text-[var(--color-text-primary)]">{createdOrder.deliveryFee ? formatHKD(createdOrder.deliveryFee) : '免費'}</dd>
               </div>
               {createdOrder.requiresDeposit ? (
                 <>
@@ -655,9 +659,9 @@ export default function CustomerBooking() {
               </div>
 
               <div className="divide-y divide-[var(--color-rule-subtle)] border-t border-b border-[var(--color-border-strong)] lg:col-span-8">
-                {['large', 'small'].map((key) => {
+                {Object.keys(PRODUCTS).map((key) => {
                   const prod = PRODUCTS[key];
-                  const qtyField = key === 'large' ? 'largeQty' : 'smallQty';
+                  const qtyField = key + 'Qty';
                   const inputId = `qty-${key}`;
                   const qty = form[qtyField];
                   return (
@@ -831,7 +835,7 @@ export default function CustomerBooking() {
                   港鐵站面交地點
                 </h2>
                 <p className="mt-2 text-xs leading-[1.6] text-[var(--color-text-secondary)]">
-                  只限港島區港鐵站站內交收，費用全免。中轉站（如北角、鰂魚涌、金鐘）可於所屬任何一綫選擇。
+                  港島區港鐵站站內交收免費，XO醬滿 8 罐可安排港島綫以外交收（每單加 HK$50）。中轉站（如北角、鰂魚涌、金鐘）可於所屬任何一綫選擇。
                 </p>
               </div>
 
@@ -849,6 +853,26 @@ export default function CustomerBooking() {
                   於所選車站站內閘口／出口面交，不設附加費及最低數量限制。
                 </p>
 
+                <label className="mt-3 block">
+                  交收範圍
+                  <select className="ml-2 border p-2" value={form.deliveryZone} onChange={(e) => {
+                    const deliveryZone = e.target.value;
+                    setForm((prev) => ({
+                      ...prev, deliveryZone,
+                      mtrLine: deliveryZone === 'hk_island' ? '港島綫' : '',
+                      station: deliveryZone === 'hk_island' ? '西灣河' : '',
+                    }));
+                  }}>
+                    <option value="hk_island">港島區（免費）</option>
+                    <option value="outside_island" disabled={form.xoQty < 8}>港島綫以外（8 罐起，每單 HK$50）</option>
+                  </select>
+                </label>
+                {form.deliveryZone === 'outside_island' ? (
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                    <label>港鐵路綫<input className="block w-full border p-2" maxLength={30} required value={form.mtrLine} onChange={(e) => setForm((prev) => ({ ...prev, mtrLine: e.target.value }))} /></label>
+                    <label>港鐵站<input className="block w-full border p-2" maxLength={30} required value={form.station} onChange={(e) => setForm((prev) => ({ ...prev, station: e.target.value }))} /></label>
+                  </div>
+                ) : (
                 <div className="mt-3 grid gap-3 sm:grid-cols-2">
                   <div>
                     <label
@@ -894,6 +918,7 @@ export default function CustomerBooking() {
                     </select>
                   </div>
                 </div>
+                )}
               </fieldset>
 
               {(errors.deliveryZone || errors.station) && (
@@ -1062,14 +1087,14 @@ export default function CustomerBooking() {
                   預約明細單
                 </h3>
                 <span className="text-xs tabular-nums text-[var(--color-text-secondary)]">
-                  {pricing.totalQty} 底・{pricing.totalWeightCatties} 斤
+                  {pricing.totalQty} 件・蘿蔔糕 {pricing.totalWeightCatties} 斤（1斤 = 500克）
                 </span>
               </div>
 
               <dl className="divide-y divide-[var(--color-rule-subtle)] text-xs sm:text-sm">
                 <div className="flex justify-between gap-4 py-3">
                   <dt className="text-[var(--color-text-secondary)]">
-                    大底蘿蔔糕（3斤）× {pricing.largeQty}
+                    大底蘿蔔糕（2.8斤）× {pricing.largeQty}
                   </dt>
                   <dd className="shrink-0 font-medium tabular-nums text-[var(--color-text-primary)]">
                     {formatHKD(pricing.largeSubtotal)}
@@ -1077,7 +1102,7 @@ export default function CustomerBooking() {
                 </div>
                 <div className="flex justify-between gap-4 py-3">
                   <dt className="text-[var(--color-text-secondary)]">
-                    小底蘿蔔糕（1斤半）× {pricing.smallQty}
+                    小底蘿蔔糕（1.4斤）× {pricing.smallQty}
                   </dt>
                   <dd className="shrink-0 font-medium tabular-nums text-[var(--color-text-primary)]">
                     {formatHKD(pricing.smallSubtotal)}
@@ -1101,10 +1126,11 @@ export default function CustomerBooking() {
                     {form.mtrLine} {form.station}站
                   </dd>
                 </div>
+                {pricing.xoQty > 0 && (<div className="flex justify-between"><dt>XO醬 × {pricing.xoQty}罐</dt><dd>{formatHKD(pricing.xoSubtotal)}</dd></div>)}
                 <div className="flex justify-between gap-4 py-3">
                   <dt className="text-[var(--color-text-secondary)]">站內交收附加費</dt>
                   <dd className="shrink-0 font-medium tabular-nums text-[var(--color-text-primary)]">
-                    免費 (HK$0)
+                    {pricing.deliveryFee ? formatHKD(pricing.deliveryFee) : '免費 (HK$0)'}
                   </dd>
                 </div>
                 {pricing.requiresDeposit ? (
