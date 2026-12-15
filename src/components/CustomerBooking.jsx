@@ -1,3 +1,4 @@
+import FestivalRoute from './FestivalRoute.jsx';
 import React, { useMemo, useRef, useState } from 'react';
 import {
   CONTACT_METHODS,
@@ -32,8 +33,8 @@ const INITIAL_FORM = {
   notes: '',
 };
 
-function FestivalPoster() {
-  const [paused, setPaused] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+function FestivalPoster({ paused, setPaused, xo, onSwitch }) {
+  const ring = xo ? '手工 XO 醬　✳　每罐港幣八十元　✳　' : '香港手工蘿蔔糕　✳　新春限定　✳　';
   function followPointer(event) {
     if (paused || event.pointerType !== 'mouse') return;
     const rect = event.currentTarget.getBoundingClientRect();
@@ -45,18 +46,19 @@ function FestivalPoster() {
 
   return (
     <section className="poster" data-paused={paused} onPointerMove={followPointer}>
-      <div className="festival-type" aria-hidden="true">
-        <span>年年</span><span>糕升</span>
+      <div key={String(xo)} className="festival-type" aria-hidden="true">
+        <span>{xo ? '一匙' : '年年'}</span><span>{xo ? '惹味' : '糕升'}</span>
       </div>
-      <div className="platter">
-        <img src="/turnip-cake.jpg" alt="香煎蘿蔔糕配 XO 醬，食用示意圖" />
+      <div className="platter" key={xo ? 'sauce' : 'cake'}>
+        <img src={xo ? '/xo.jpg' : '/turnip-cake.jpg'} alt={xo ? 'XO 醬示意圖' : '香煎蘿蔔糕配 XO 醬，食用示意圖'} />
         <svg viewBox="0 0 400 400" aria-hidden="true">
           <defs><path id="rim" d="M200 200m-178 0a178 178 0 1 1 356 0a178 178 0 1 1 -356 0"/></defs>
-          <text><textPath href="#rim" textLength="1117">香港手工蘿蔔糕　✳　新春限定　✳　香港手工蘿蔔糕　✳　新春限定　✳　</textPath></text>
+          <text><textPath href="#rim" textLength="1117">{ring.repeat(2)}</textPath></text>
         </svg>
       </div>
       <div className="festival-actions">
-        <a href="#menu">選購糕點 ↓</a>
+        <button className="swap" type="button" onClick={onSwitch}>{xo ? '看蘿蔔糕' : '看 XO 醬'} ↗</button>
+        <a href="#menu">{xo ? '選購 XO 醬' : '選購糕點'} ↓</a>
         <button type="button" onClick={() => setPaused(!paused)}>{paused ? '播放動畫' : '暫停動畫'}</button>
       </div>
     </section>
@@ -65,8 +67,17 @@ function FestivalPoster() {
 
 export default function CustomerBooking() {
   const showcase = new URLSearchParams(window.location.search).has('showcase');
+  const [xo, setXo] = useState(new URLSearchParams(location.search).get('showcase') === 'xo');
+  const [paused, setPaused] = useState(() => showcase && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  function switchFeature() {
+    const url = new URL(location.href);
+    url.searchParams.set('showcase', xo ? 'cake' : 'xo');
+    history.replaceState(history.state, '', url);
+    setXo(!xo);
+  }
+  const initialOrder = showcase && xo ? { ...INITIAL_FORM, largeQty: 0, xoQty: 1 } : INITIAL_FORM;
   const [activeTab, setActiveTab] = useState('book'); // 'book' | 'lookup'
-  const [form, setForm] = useState(INITIAL_FORM);
+  const [form, setForm] = useState(initialOrder);
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -163,7 +174,7 @@ export default function CustomerBooking() {
       }
       setCreatedOrder(data.order);
       setStatusAnnouncement(`預約已提交，訂單編號為 ${data.order.orderCode}。`);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: showcase ? 'instant' : 'smooth' });
     } catch {
       setSubmitError('未能連接伺服器，請檢查網絡連線後再試。');
     } finally {
@@ -212,14 +223,14 @@ export default function CustomerBooking() {
 
   function resetForNewOrder() {
     setCreatedOrder(null);
-    setForm(INITIAL_FORM);
+    setForm(initialOrder);
     setErrors({});
     setSubmitError('');
     setStatusAnnouncement('');
   }
 
   return (
-    <div className={showcase ? 'shop festival' : 'shop kitchen'}>
+    <div className={showcase ? 'shop festival' : 'shop kitchen'} data-flavour={showcase && xo ? 'xo' : undefined} data-still={showcase && paused ? 'yes' : undefined}>
       <div role="status" className="sr-only">{statusAnnouncement}</div>
       <header className="shop-head">
         <strong className="font-serif-tc">香港手工蘿蔔糕</strong>
@@ -302,7 +313,7 @@ export default function CustomerBooking() {
 
           <div className="min-w-0 lg:col-span-7 lg:border-l lg:border-[var(--color-rule-subtle)] lg:pl-10">
             {lookupResult ? (
-              <div className="border-t-2 border-b-2 border-[var(--color-border-strong)] py-6">
+            <div className="border-t-2 border-b-2 border-[var(--color-border-strong)] py-6">
                 <div className="flex flex-wrap items-baseline justify-between gap-4 border-b border-[var(--color-rule-subtle)] pb-4">
                   <div>
                     <div className="text-xs text-[var(--color-text-secondary)]">訂單編號</div>
@@ -401,7 +412,7 @@ export default function CustomerBooking() {
 
       {/* Confirmation Receipt Screen */}
       {activeTab === 'book' && createdOrder && (
-        <section className="mt-10 grid gap-10 lg:grid-cols-12">
+        <section data-receipt={showcase ? 'yes' : undefined} className="mt-10 grid gap-10 lg:grid-cols-12">
           <div className="min-w-0 lg:col-span-5">
             <div className="text-xs font-medium tracking-[0.16em] text-[var(--color-accent-text)]">
               預約確認 RECEIPT
@@ -539,18 +550,22 @@ export default function CustomerBooking() {
           noValidate
           className="booking"
         >
-          {showcase && <FestivalPoster />}
+          {showcase && <>
+            <FestivalPoster paused={paused} setPaused={setPaused} xo={xo} onSwitch={switchFeature} />
+            <FestivalRoute paused={paused} setPaused={setPaused} amount={pricing.totalAmount} />
+          </>}
           <section className="menu" id="menu">
             <figure>
-              <img src="/turnip-cake.jpg" alt="香煎蘿蔔糕配 XO 醬，食用示意圖" fetchPriority="high" />
+              <img src={showcase && xo ? '/xo.jpg' : '/turnip-cake.jpg'} alt={showcase && xo ? 'XO 醬示意圖' : '香煎蘿蔔糕配 XO 醬，食用示意圖'} fetchPriority="high" />
+              {showcase && <button className="flip" type="button" onClick={switchFeature}>{xo ? '看蘿蔔糕' : '看 XO 醬'} ↻</button>}
               <figcaption>食用示意圖</figcaption>
               {!showcase && <span className="seal" aria-hidden="true">新春<br />手作</span>}
             </figure>
             <div className="selection">
-              <h1 className="font-serif-tc">新春糕點預訂</h1>
+              <h1 className="font-serif-tc">{showcase && xo ? 'XO 醬預訂' : '新春糕點預訂'}</h1>
               <p>2027 年 1 月 23 日至 2 月 5 日，港鐵站面交</p>
               <div className="products">
-                {Object.keys(PRODUCTS).map((key) => {
+                {(showcase && xo ? ['xo', 'large', 'small'] : Object.keys(PRODUCTS)).map((key) => {
                   const prod = PRODUCTS[key];
                   const qtyField = key + 'Qty';
                   const inputId = `qty-${key}`;
@@ -558,6 +573,7 @@ export default function CustomerBooking() {
                   return (
                     <div
                       key={key}
+                      data-picked={showcase && qty > 0 ? 'yes' : undefined}
                       className="flex flex-col justify-between gap-4 py-5 sm:flex-row sm:items-center"
                     >
                       <div className="item">
@@ -565,7 +581,7 @@ export default function CustomerBooking() {
                         <span>{prod.weightLabel}</span>
                       </div>
                       <div className="buy">
-                        <strong>{formatHKD(prod.price)}</strong>
+                        <strong key={showcase ? qty : undefined}>{formatHKD(prod.price)}</strong>
                         <div className="flex items-center border border-[var(--color-border-strong)] bg-[var(--color-bg-surface)]">
                           <button
                             type="button"
@@ -708,7 +724,7 @@ export default function CustomerBooking() {
             </section>
 
             {/* Chapter 03: MTR Meetup Location — Native fieldset/radio/label */}
-            <section className="grid gap-6 border-t border-[var(--color-border-strong)] pt-8 lg:grid-cols-12">
+            <section id={showcase ? 'station' : undefined} className="grid gap-6 border-t border-[var(--color-border-strong)] pt-8 lg:grid-cols-12">
               <div className="lg:col-span-4">
                 <div className="font-serif-tc text-xs font-bold tracking-[0.05em] text-[var(--color-accent-text)]">
                   03
@@ -815,7 +831,7 @@ export default function CustomerBooking() {
             </section>
 
             {/* Chapter 04: Contact Info & Remarks */}
-            <section className="grid gap-6 border-t border-[var(--color-border-strong)] pt-8 lg:grid-cols-12">
+            <section id={showcase ? 'contact' : undefined} className="grid gap-6 border-t border-[var(--color-border-strong)] pt-8 lg:grid-cols-12">
               <div className="lg:col-span-4">
                 <div className="font-serif-tc text-xs font-bold tracking-[0.05em] text-[var(--color-accent-text)]">
                   04
@@ -963,7 +979,11 @@ export default function CustomerBooking() {
           </div>
 
           {/* Right 4 Columns: Open Hairline Order Tally Ledger */}
-          <aside className="lg:sticky lg:top-8 lg:col-span-4">
+          <aside id={showcase ? 'review' : undefined} className="lg:sticky lg:top-8 lg:col-span-4">
+            {showcase && <div className="ticket" key={form.pickupDate + form.timeSlot + form.station}>
+              <strong>{form.pickupDate.slice(5).replace('-', ' / ')}</strong>
+              <span>{form.timeSlot.split(' (')[0]}<br />{form.station ? form.station + '站' : '請選擇車站'}</span>
+            </div>}
             <div className="border-t-2 border-b-2 border-[var(--color-border-strong)] bg-[var(--color-bg-surface)] p-6">
               <div className="flex items-baseline justify-between border-b border-[var(--color-rule-subtle)] pb-3">
                 <h3 className="font-serif-tc text-lg font-bold text-[var(--color-text-primary)]">
