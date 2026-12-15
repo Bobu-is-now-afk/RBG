@@ -1,3 +1,4 @@
+import { createDishFlight } from './dishFlight.js';
 import FestivalRoute from './FestivalRoute.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -56,12 +57,15 @@ function FestivalPoster({ paused, setPaused }) {
   useEffect(() => {
     const track = story.current;
     const stage = track.firstElementChild;
+    const paintFlight = createDishFlight(track, stage);
     let frame;
     function paint() {
       const distance = track.offsetHeight - stage.offsetHeight;
       const progress = -track.getBoundingClientRect().top / Math.max(distance, 1);
       const mix = paused ? Number(progress >= .5) : Math.min(1, Math.max(0, (progress - .15) / .65));
       stage.style.setProperty('--mix', mix);
+      if (paused) track.closest('form').removeAttribute('data-flying');
+      else paintFlight();
     }
     function schedule() {
       cancelAnimationFrame(frame);
@@ -579,6 +583,8 @@ export default function CustomerBooking() {
         >
           {showcase && <>
             <FestivalPoster paused={paused} setPaused={setPaused} />
+            <img className="dish-flight" data-product="large" src="/turnip-cake.jpg" alt="" />
+            <img className="dish-flight" data-product="xo" src="/xo.jpg" alt="" />
             <FestivalRoute paused={paused} setPaused={setPaused} amount={pricing.totalAmount} />
           </>}
           <section className="menu" id="menu">
@@ -602,6 +608,7 @@ export default function CustomerBooking() {
                       data-picked={showcase && qty > 0 ? 'yes' : undefined}
                       className="flex flex-col justify-between gap-4 py-5 sm:flex-row sm:items-center"
                     >
+                      {showcase && <img className="dish" data-dish={key} alt="" src={key === 'xo' ? '/xo.jpg' : '/turnip-cake.jpg'} />}
                       <div className="item">
                         <label htmlFor={inputId}>{prod.name}</label>
                         <span>{prod.weightLabel}</span>
