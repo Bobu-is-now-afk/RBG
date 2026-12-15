@@ -1,5 +1,5 @@
 import FestivalRoute from './FestivalRoute.jsx';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CONTACT_METHODS,
   DEPOSIT_FREE_MAX_QTY,
@@ -33,8 +33,50 @@ const INITIAL_FORM = {
   notes: '',
 };
 
-function FestivalPoster({ paused, setPaused, xo, onSwitch }) {
+function FestivalScene({ xo }) {
   const ring = xo ? '手工 XO 醬　✳　每罐港幣八十元　✳　' : '香港手工蘿蔔糕　✳　新春限定　✳　';
+  return (
+    <div className={xo ? 'scene sauce' : 'scene cake'}>
+      <div className="festival-type" aria-hidden="true">
+        <span>{xo ? '一匙' : '年年'}</span><span>{xo ? '惹味' : '糕升'}</span>
+      </div>
+      <div className="platter">
+        <img src={xo ? '/xo.jpg' : '/turnip-cake.jpg'} alt={xo ? 'XO 醬示意圖' : '香煎蘿蔔糕配 XO 醬，食用示意圖'} />
+        <svg viewBox="0 0 400 400" aria-hidden="true">
+          <defs><path id="rim" d="M200 200m-178 0a178 178 0 1 1 356 0a178 178 0 1 1 -356 0"/></defs>
+          <text><textPath href="#rim" textLength="1117">{ring.repeat(2)}</textPath></text>
+        </svg>
+      </div>
+    </div>
+  );
+}
+
+function FestivalPoster({ paused, setPaused }) {
+  const story = useRef(null);
+  useEffect(() => {
+    const track = story.current;
+    const stage = track.firstElementChild;
+    let frame;
+    function paint() {
+      const distance = track.offsetHeight - stage.offsetHeight;
+      const progress = -track.getBoundingClientRect().top / Math.max(distance, 1);
+      const mix = paused ? Number(progress >= .5) : Math.min(1, Math.max(0, (progress - .15) / .65));
+      stage.style.setProperty('--mix', mix);
+    }
+    function schedule() {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(paint);
+    }
+    paint();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+    };
+  }, [paused]);
+
   function followPointer(event) {
     if (paused || event.pointerType !== 'mouse') return;
     const rect = event.currentTarget.getBoundingClientRect();
@@ -45,39 +87,24 @@ function FestivalPoster({ paused, setPaused, xo, onSwitch }) {
   }
 
   return (
-    <section className="poster" data-paused={paused} onPointerMove={followPointer}>
-      <div key={String(xo)} className="festival-type" aria-hidden="true">
-        <span>{xo ? '一匙' : '年年'}</span><span>{xo ? '惹味' : '糕升'}</span>
-      </div>
-      <div className="platter" key={xo ? 'sauce' : 'cake'}>
-        <img src={xo ? '/xo.jpg' : '/turnip-cake.jpg'} alt={xo ? 'XO 醬示意圖' : '香煎蘿蔔糕配 XO 醬，食用示意圖'} />
-        <svg viewBox="0 0 400 400" aria-hidden="true">
-          <defs><path id="rim" d="M200 200m-178 0a178 178 0 1 1 356 0a178 178 0 1 1 -356 0"/></defs>
-          <text><textPath href="#rim" textLength="1117">{ring.repeat(2)}</textPath></text>
-        </svg>
-      </div>
-      <div className="festival-actions">
-        <button className="swap" type="button" onClick={onSwitch}>{xo ? '看蘿蔔糕' : '看 XO 醬'} ↗</button>
-        <a href="#menu">{xo ? '選購 XO 醬' : '選購糕點'} ↓</a>
-        <button type="button" onClick={() => setPaused(!paused)}>{paused ? '播放動畫' : '暫停動畫'}</button>
-      </div>
-    </section>
+    <div className="story" ref={story}>
+      <section className="poster" aria-label="蘿蔔糕與 XO 醬" data-paused={paused} onPointerMove={followPointer}>
+        <FestivalScene xo={false} />
+        <FestivalScene xo />
+        <div className="festival-actions">
+          <a href="#menu">選購商品 ↓</a>
+          <button type="button" onClick={() => setPaused(!paused)}>{paused ? '播放動畫' : '暫停動畫'}</button>
+        </div>
+      </section>
+    </div>
   );
 }
 
 export default function CustomerBooking() {
   const showcase = new URLSearchParams(window.location.search).has('showcase');
-  const [xo, setXo] = useState(new URLSearchParams(location.search).get('showcase') === 'xo');
   const [paused, setPaused] = useState(() => showcase && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  function switchFeature() {
-    const url = new URL(location.href);
-    url.searchParams.set('showcase', xo ? 'cake' : 'xo');
-    history.replaceState(history.state, '', url);
-    setXo(!xo);
-  }
-  const initialOrder = showcase && xo ? { ...INITIAL_FORM, largeQty: 0, xoQty: 1 } : INITIAL_FORM;
   const [activeTab, setActiveTab] = useState('book'); // 'book' | 'lookup'
-  const [form, setForm] = useState(initialOrder);
+  const [form, setForm] = useState(INITIAL_FORM);
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -223,14 +250,14 @@ export default function CustomerBooking() {
 
   function resetForNewOrder() {
     setCreatedOrder(null);
-    setForm(initialOrder);
+    setForm(INITIAL_FORM);
     setErrors({});
     setSubmitError('');
     setStatusAnnouncement('');
   }
 
   return (
-    <div className={showcase ? 'shop festival' : 'shop kitchen'} data-flavour={showcase && xo ? 'xo' : undefined} data-still={showcase && paused ? 'yes' : undefined}>
+    <div className={showcase ? 'shop festival' : 'shop kitchen'} data-still={showcase && paused ? 'yes' : undefined}>
       <div role="status" className="sr-only">{statusAnnouncement}</div>
       <header className="shop-head">
         <strong className="font-serif-tc">香港手工蘿蔔糕</strong>
@@ -551,21 +578,20 @@ export default function CustomerBooking() {
           className="booking"
         >
           {showcase && <>
-            <FestivalPoster paused={paused} setPaused={setPaused} xo={xo} onSwitch={switchFeature} />
+            <FestivalPoster paused={paused} setPaused={setPaused} />
             <FestivalRoute paused={paused} setPaused={setPaused} amount={pricing.totalAmount} />
           </>}
           <section className="menu" id="menu">
             <figure>
-              <img src={showcase && xo ? '/xo.jpg' : '/turnip-cake.jpg'} alt={showcase && xo ? 'XO 醬示意圖' : '香煎蘿蔔糕配 XO 醬，食用示意圖'} fetchPriority="high" />
-              {showcase && <button className="flip" type="button" onClick={switchFeature}>{xo ? '看蘿蔔糕' : '看 XO 醬'} ↻</button>}
+              <img src="/turnip-cake.jpg" alt="香煎蘿蔔糕配 XO 醬，食用示意圖" fetchPriority="high" />
               <figcaption>食用示意圖</figcaption>
               {!showcase && <span className="seal" aria-hidden="true">新春<br />手作</span>}
             </figure>
             <div className="selection">
-              <h1 className="font-serif-tc">{showcase && xo ? 'XO 醬預訂' : '新春糕點預訂'}</h1>
+              <h1 className="font-serif-tc">{showcase ? '蘿蔔糕與 XO 醬' : '新春糕點預訂'}</h1>
               <p>2027 年 1 月 23 日至 2 月 5 日，港鐵站面交</p>
               <div className="products">
-                {(showcase && xo ? ['xo', 'large', 'small'] : Object.keys(PRODUCTS)).map((key) => {
+                {Object.keys(PRODUCTS).map((key) => {
                   const prod = PRODUCTS[key];
                   const qtyField = key + 'Qty';
                   const inputId = `qty-${key}`;
