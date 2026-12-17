@@ -19,7 +19,8 @@ begin
     'order_code', new.order_code, 'large_qty', new.large_qty,
     'small_qty', new.small_qty, 'xo_qty', new.xo_qty,
     'total_amount', new.total_amount, 'pickup_date', new.pickup_date,
-    'time_slot', new.time_slot
+    'time_slot', new.time_slot, 'mtr_line', new.mtr_line,
+    'station', new.station, 'delivery_fee', new.delivery_fee
   ));
   return new;
 end;

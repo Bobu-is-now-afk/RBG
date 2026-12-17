@@ -8,6 +8,7 @@ const job = {
   payload: {
     order_code: 'LB-TEST', large_qty: 1, small_qty: 0, xo_qty: 8,
     total_amount: 810, pickup_date: '2027-01-26', time_slot: '10:00',
+    mtr_line: '東鐵綫', station: '紅磡', delivery_fee: 50,
     phone: 'private', notes: '@everyone', customer_name: 'private',
   },
 };
@@ -19,8 +20,8 @@ test('Discord sends a minimal order summary and acknowledges the claimed attempt
   const [url, options] = post.mock.calls[0].arguments;
   assert.equal(url, endpoint + '?wait=true');
   assert.deepEqual(JSON.parse(options.body), {
-    content: '新訂單 LB-TEST\n大底 × 1、XO 醬 × 8｜HK$810\n交收：2027-01-26 10:00',
-    allowed_mentions: { parse: [] },
+    content: '@everyone 新訂單 LB-TEST\n大底 × 1、XO 醬 × 8｜HK$810\n買賣時間：2027-01-26 10:00\n買賣地點：東鐵綫・紅磡站\n附加費：已加 HK$50（已計入總額）',
+    allowed_mentions: { parse: ['everyone'] },
   });
   assert.deepEqual(request.mock.calls[0].arguments[1].body, { requested_id: 7 });
   assert.deepEqual(request.mock.calls[1].arguments[1].body,
@@ -46,4 +47,20 @@ test('missing configuration and empty claims do not send', async t => {
   assert.equal(request.mock.callCount(), 0);
   await dispatchDiscord(request, null, endpoint);
   assert.equal(post.mock.callCount(), 0);
+});
+
+test('older retry jobs fetch only pickup details and allow one fixed broadcast', async t => {
+  const { mtr_line, station, delivery_fee, ...payload } = job.payload;
+  const request = t.mock.fn(async path => {
+    if (path.endsWith('claim_discord')) return [{ ...job, payload }];
+    if (path.startsWith('rbg_orders?')) return [{ mtr_line: '東鐵綫', station: '會展@here', delivery_fee: 0 }];
+    return true;
+  });
+  const post = t.mock.method(globalThis, 'fetch', async () => new Response('{}'));
+  assert.equal((await dispatchDiscord(request, null, endpoint)).sent, 1);
+  assert.equal(request.mock.calls[1].arguments[0], 'rbg_orders?select=mtr_line,station,delivery_fee&id=eq.7');
+  const { content } = JSON.parse(post.mock.calls[0].arguments[1].body);
+  assert.deepEqual(content.match(/@\w+/g), ['@everyone']);
+  assert.match(content, /買賣地點：東鐵綫・會展＠here站/);
+  assert.ok(content.includes('附加費：無（HK$0）'));
 });

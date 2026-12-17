@@ -4,11 +4,13 @@ function orderSummary(order) {
     ['細底', order.small_qty],
     ['XO 醬', order.xo_qty],
   ].filter(([, qty]) => qty > 0).map(([name, qty]) => `${name} × ${qty}`);
-  return [
+  return '@everyone ' + [
     `新訂單 ${order.order_code}`,
     `${items.join('、')}｜HK$${order.total_amount}`,
-    `交收：${order.pickup_date} ${order.time_slot}`,
-  ].join('\n');
+    `買賣時間：${order.pickup_date} ${order.time_slot}`,
+    `買賣地點：${order.mtr_line}・${order.station}站`,
+    order.delivery_fee === 0 ? '附加費：無（HK$0）' : `附加費：已加 HK$${order.delivery_fee}（已計入總額）`,
+  ].join('\n').replaceAll('@', '＠');
 }
 
 export async function dispatchDiscord(request, orderId = null, webhook = process.env.DISCORD_WEBHOOK_URL) {
@@ -26,12 +28,21 @@ export async function dispatchDiscord(request, orderId = null, webhook = process
     let delivered = false;
     let delay = 60 * 2 ** (job.attempts - 1);
     try {
+      // Jobs queued before the trigger upgrade lack pickup details.
+      let order = job.payload;
+      if (!order.mtr_line || !order.station || order.delivery_fee == null) {
+        const [pickup] = await request(
+          'rbg_orders?select=mtr_line,station,delivery_fee&id=eq.' + Number(job.order_id)
+        );
+        if (!pickup) throw new Error('Pickup details unavailable');
+        order = { ...order, ...pickup };
+      }
       const response = await fetch(webhook + '?wait=true', {
         method: 'POST',
         redirect: 'error',
         signal: AbortSignal.timeout(3500),
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: orderSummary(job.payload), allowed_mentions: { parse: [] } }),
+        body: JSON.stringify({ content: orderSummary(order), allowed_mentions: { parse: ['everyone'] } }),
       });
       delivered = response.ok;
       if (response.status === 429) {
