@@ -3,7 +3,7 @@ export const PRODUCTS = {
     id: 'large',
     name: '大底蘿蔔糕',
     shortName: '大',
-    weightLabel: '3斤（約1.8公斤）',
+    weightLabel: '1,400克（2.8斤）',
     price: 120,
     description: '足料瑤柱臘腸蝦米自家手切蘿蔔，適合一家大細或送禮。',
   },
@@ -11,10 +11,11 @@ export const PRODUCTS = {
     id: 'small',
     name: '小底蘿蔔糕',
     shortName: '小',
-    weightLabel: '1斤半（約900克）',
+    weightLabel: '700克（1.4斤）',
     price: 70,
     description: '精緻份量，剛剛好一至兩餐享用，同樣真材實料。',
   },
+  xo: { id: 'xo', name: 'XO醬', shortName: 'XO醬', weightLabel: '1罐', price: 80, description: '每罐 HK$80。' },
 };
 
 export const PICKUP_DATES = [
@@ -43,7 +44,10 @@ export const PICKUP_TIME_SLOTS = [
 
 export const CONTACT_METHODS = ['WhatsApp', '致電聯絡'];
 
+export const OUTSIDE_ISLAND_MIN_XO = 8;
+
 export const DELIVERY_ZONES = {
+  outside_island: { label: '港島綫以外', shortLabel: '港島綫以外', fee: 50 },
   hk_island: {
     id: 'hk_island',
     label: '港島區港鐵站（站內交收・免費）',
@@ -138,23 +142,27 @@ export const STATUS_META = {
   },
 };
 
-export function calculateOrderPricing({ largeQty, smallQty, deliveryZone }) {
+export function calculateOrderPricing({ largeQty, smallQty, xoQty, deliveryZone }) {
   const lQty = Math.max(0, Number.parseInt(largeQty, 10) || 0);
   const sQty = Math.max(0, Number.parseInt(smallQty, 10) || 0);
-  const totalQty = lQty + sQty;
+  const xQty = Math.max(0, Number.parseInt(xoQty, 10) || 0);
+  const xoSubtotal = xQty * PRODUCTS.xo.price;
+  const totalQty = lQty + sQty + xQty;
   const largeSubtotal = lQty * PRODUCTS.large.price;
   const smallSubtotal = sQty * PRODUCTS.small.price;
-  const productsSubtotal = largeSubtotal + smallSubtotal;
+  const productsSubtotal = largeSubtotal + smallSubtotal + xoSubtotal;
   const zoneInfo = DELIVERY_ZONES[deliveryZone];
   // 舊訂單沿用歷史附加費，避免 CMS 更新狀態時重算金額出錯
   const LEGACY_ZONE_FEES = { sai_wan_ho: 0, island_line: 20, other_mtr: 50 };
   const deliveryFee = zoneInfo ? zoneInfo.fee : (LEGACY_ZONE_FEES[deliveryZone] ?? 0);
   const totalAmount = productsSubtotal + deliveryFee;
-  const totalWeightCatties = lQty * 3 + sQty * 1.5;
+  const totalWeightCatties = (lQty * 1400 + sQty * 700) / 500;
 
   return {
     largeQty: lQty,
     smallQty: sQty,
+    xoQty: xQty,
+    xoSubtotal,
     totalQty,
     largeSubtotal,
     smallSubtotal,
@@ -176,6 +184,8 @@ export function validateOrderInput(input) {
 
   const largeQty = Number.parseInt(input.largeQty ?? 0, 10);
   const smallQty = Number.parseInt(input.smallQty ?? 0, 10);
+  const xoQty = Number(input.xoQty ?? 0);
+  if (!Number.isInteger(xoQty) || xoQty < 0 || xoQty > 500) errors.xoQty = 'XO醬數量須為 0 至 500 的整數';
 
   if (!customerName) {
     errors.customerName = '請填寫顧客姓名或稱呼';
@@ -194,9 +204,9 @@ export function validateOrderInput(input) {
     errors.smallQty = '小底數量必須為 0 至 500 的整數';
   }
 
-  const totalQty = (Number.isInteger(largeQty) ? largeQty : 0) + (Number.isInteger(smallQty) ? smallQty : 0);
+  const totalQty = (Number.isInteger(largeQty) ? largeQty : 0) + (Number.isInteger(smallQty) ? smallQty : 0) + (Number.isInteger(xoQty) ? xoQty : 0);
   if (totalQty < 1) {
-    errors.quantity = '請最少選擇 1 底大蘿蔔糕或小蘿蔔糕';
+    errors.quantity = '請最少選擇 1 件商品';
   }
 
   const validDates = new Set(PICKUP_DATES.map((d) => d.value));
@@ -212,7 +222,16 @@ export function validateOrderInput(input) {
   let station = '';
   let mtrLine = '';
 
-  if (!zone) {
+  if (input.deliveryZone === 'outside_island') {
+    mtrLine = String(input.mtrLine ?? '').trim();
+    station = String(input.station ?? '').trim();
+    if (xoQty < OUTSIDE_ISLAND_MIN_XO) errors.deliveryZone = '港島綫以外交收須訂購至少 8 罐 XO醬';
+    if (!mtrLine || !station || mtrLine.length > 30 || station.length > 30) {
+      errors.station = '請填寫港鐵路綫及車站名稱（各限 30 字）';
+    } else if (['港島綫', '港島線'].includes(mtrLine) || HK_ISLAND_LINES['港島綫'].includes(station.replace(/站$/, ''))) {
+      errors.station = '請填寫港島綫以外的車站';
+    }
+  } else if (!zone) {
     errors.deliveryZone = '站內交收只限港島區港鐵站';
   } else {
     mtrLine = String(input.mtrLine ?? '').trim();
@@ -242,7 +261,7 @@ export function validateOrderInput(input) {
       mtrLine,
       station,
       notes,
-      ...calculateOrderPricing({ largeQty, smallQty, deliveryZone: input.deliveryZone }),
+      ...calculateOrderPricing({ largeQty, smallQty, xoQty, deliveryZone: input.deliveryZone }),
     },
   };
 }

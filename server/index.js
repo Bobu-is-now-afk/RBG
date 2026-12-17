@@ -149,7 +149,14 @@ export function createApp(options = {}) {
     if (req.body?.status !== undefined && !ORDER_STATUSES.includes(req.body.status)) {
       return res.status(400).json({ error: '無效的訂單狀態' });
     }
-    const updated = db.updateOrder(id, req.body || {});
+    const existing = db.getOrderById(id);
+    const changes = req.body || {};
+    const bookingFields = ['xoQty', 'deliveryZone', 'station', 'mtrLine'];
+    if (existing && bookingFields.some((field) => changes[field] !== undefined && changes[field] !== existing[field])) {
+      const result = validateOrderInput({ ...existing, ...changes });
+      if (!result.isValid) return res.status(400).json({ error: Object.values(result.errors)[0], errors: result.errors });
+    }
+    const updated = db.updateOrder(id, changes);
     if (!updated) {
       return res.status(404).json({ error: '找不到該筆訂單' });
     }
@@ -182,12 +189,6 @@ export function createApp(options = {}) {
     return res.json({ ok: true, stats });
   });
 
-  // Admin: seed demo orders for previewing
-  app.post('/api/admin/seed-demo', requireAdmin, (_req, res) => {
-    const created = db.seedDemoOrders();
-    const stats = db.getDashboardStats();
-    return res.status(201).json({ createdCount: created.length, stats });
-  });
 
   // Serve built Vite frontend if dist exists
   const distDir = path.resolve(__dirname, '..', 'dist');

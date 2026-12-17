@@ -52,7 +52,7 @@ export default function App() {
       </a>
 
       {/* Editorial Top Masthead Bar */}
-      <header className="border-b border-[var(--color-border-strong)] bg-[var(--color-bg-canvas)]">
+      {mode === 'cms' && <header className="border-b border-[var(--color-border-strong)] bg-[var(--color-bg-canvas)]">
         <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-4 px-5 py-3.5 sm:px-8">
           <button
             type="button"
@@ -94,7 +94,7 @@ export default function App() {
             </button>
           </nav>
         </div>
-      </header>
+      </header>}
 
       <main id="main-content" ref={mainRef} tabIndex={-1} className="flex-1 focus:outline-none">
         {mode === 'cms' ? <CmsDashboard /> : <CustomerBooking />}
@@ -103,8 +103,9 @@ export default function App() {
       <footer className="border-t border-[var(--color-rule-subtle)] bg-[var(--color-bg-canvas)]">
         <div className="mx-auto flex max-w-[1400px] flex-col justify-between gap-2 px-5 py-6 text-xs text-[var(--color-text-secondary)] sm:flex-row sm:px-8">
           <span>本地手工蘿蔔糕小店・純手工足料製作</span>
-          <span>只限港鐵站面交・交收時現場付款（現金 / PayMe / 轉數快）</span>
+          <span>港鐵站面交</span>
         </div>
+        {mode === 'customer' && <button className="block mx-auto pb-5 text-sm underline" onClick={() => switchMode('cms')}>賣家登入</button>}
       </footer>
     </div>
   );

@@ -62,6 +62,7 @@ export default function CmsDashboard() {
     contactMethod: 'WhatsApp',
     largeQty: 1,
     smallQty: 0,
+    xoQty: 0,
     pickupDate: PICKUP_DATES[0].value,
     timeSlot: PICKUP_TIME_SLOTS[0],
     deliveryZone: 'hk_island',
@@ -202,6 +203,7 @@ export default function CmsDashboard() {
     setEditDraft({
       largeQty: order.largeQty,
       smallQty: order.smallQty,
+      xoQty: order.xoQty,
       pickupDate: order.pickupDate,
       timeSlot: order.timeSlot,
       deliveryZone: order.deliveryZone,
@@ -270,14 +272,6 @@ export default function CmsDashboard() {
     }
   }
 
-  async function handleSeedDemo() {
-    const res = await fetch('/api/admin/seed-demo', { method: 'POST' });
-    if (res.ok) {
-      announce('已載入 6 筆示範訂單。');
-      fetchOrders();
-    }
-  }
-
   async function handleCreateManualOrder(e) {
     e.preventDefault();
     setCreateError('');
@@ -299,6 +293,7 @@ export default function CmsDashboard() {
       contactMethod: 'WhatsApp',
       largeQty: 1,
       smallQty: 0,
+    xoQty: 0,
       pickupDate: PICKUP_DATES[0].value,
       timeSlot: PICKUP_TIME_SLOTS[0],
       deliveryZone: 'hk_island',
@@ -492,7 +487,7 @@ export default function CmsDashboard() {
                 {formatHKD(stats.finished.totalEarned)}
               </div>
               <div className="mt-1.5 text-xs tabular-nums text-[var(--color-text-secondary)]">
-                已完成訂單 {stats.finished.count} 筆・共 {stats.finished.totalQty} 底
+                已完成訂單 {stats.finished.count} 筆・共 {stats.finished.totalQty} 件
               </div>
             </div>
 
@@ -504,7 +499,7 @@ export default function CmsDashboard() {
                 {formatHKD(stats.pending.totalPending)}
               </div>
               <div className="mt-1.5 text-xs tabular-nums text-[var(--color-text-secondary)]">
-                進行中 {stats.pending.count} 筆（{stats.pending.totalQty} 底）
+                進行中 {stats.pending.count} 筆（{stats.pending.totalQty} 件）
                 {stats.notRead.count > 0 && (
                   <span className="ml-1.5 text-[var(--color-accent-text)]">
                     · 另未讀 {formatHKD(stats.notRead.totalPotential)}
@@ -519,9 +514,9 @@ export default function CmsDashboard() {
               <thead>
                 <tr className="border-b border-[var(--color-rule-subtle)] text-[var(--color-text-secondary)]">
                   <th className="pb-2 font-medium">銷售數量統計（大小分開）</th>
-                  <th className="pb-2 text-right font-medium">大底 (3斤)</th>
-                  <th className="pb-2 text-right font-medium">小底 (1斤半)</th>
-                  <th className="pb-2 text-right font-medium">總底數</th>
+                  <th className="pb-2 text-right font-medium">大底 (2.8斤)</th>
+                  <th className="pb-2 text-right font-medium">小底 (1.4斤)</th>
+                  <th className="pb-2 text-right font-medium">總件數</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--color-rule-subtle)] tabular-nums">
@@ -536,7 +531,7 @@ export default function CmsDashboard() {
                     {stats.finished.smallQty} 底
                   </td>
                   <td className="py-2.5 text-right font-bold text-[var(--color-accent-text)]">
-                    {stats.finished.totalQty} 底
+                    {stats.finished.totalQty} 件
                   </td>
                 </tr>
                 <tr>
@@ -550,7 +545,7 @@ export default function CmsDashboard() {
                     {stats.confirmedAndFinished.smallQty} 底
                   </td>
                   <td className="py-2.5 text-right font-bold text-[var(--color-text-primary)]">
-                    {stats.confirmedAndFinished.totalQty} 底
+                    {stats.confirmedAndFinished.totalQty} 件
                   </td>
                 </tr>
               </tbody>
@@ -769,7 +764,7 @@ export default function CmsDashboard() {
                   小底 <strong className="text-[var(--color-text-primary)]">{filteredSummary.smallQty}</strong>
                 </span>
                 <span>
-                  共 <strong className="text-[var(--color-text-primary)]">{filteredSummary.totalQty}</strong> 底
+                  共 <strong className="text-[var(--color-text-primary)]">{filteredSummary.totalQty}</strong> 件
                 </span>
                 <span>
                   小計{' '}
@@ -835,7 +830,7 @@ export default function CmsDashboard() {
                 </p>
                 <p className="mt-1.5 text-xs leading-[1.6] text-[var(--color-text-secondary)]">
                   {stats?.totalOrders === 0
-                    ? '顧客於前台提交預約後會即時顯示於此試算表。你可以手動補錄訂單，或先載入 6 筆示範訂單檢視版面。'
+                    ? '顧客於前台提交預約後會即時顯示於此試算表。你可以手動補錄訂單。'
                     : '目前的搜尋或篩選條件沒有相符結果，重設篩選條件即可顯示全部訂單。'}
                 </p>
                 {stats?.totalOrders === 0 ? (
@@ -846,13 +841,6 @@ export default function CmsDashboard() {
                       className="min-h-[40px] bg-[var(--color-accent-solid)] px-4 py-2 text-xs font-medium text-[var(--color-accent-on-solid)] hover:bg-[var(--color-accent-hover)]"
                     >
                       新增訂單
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleSeedDemo}
-                      className="min-h-[40px] border border-[var(--color-border-strong)] px-4 py-2 text-xs font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)]"
-                    >
-                      載入 6 筆示範訂單
                     </button>
                   </div>
                 ) : (
@@ -883,9 +871,9 @@ export default function CmsDashboard() {
                       <th className="whitespace-nowrap px-3 py-3">狀態（可切換）</th>
                       <th className="whitespace-nowrap px-3 py-3">顧客姓名</th>
                       <th className="whitespace-nowrap px-3 py-3">手提電話</th>
-                      <th className="whitespace-nowrap px-3 py-3 text-right">大(3斤)</th>
-                      <th className="whitespace-nowrap px-3 py-3 text-right">小(1斤半)</th>
-                      <th className="whitespace-nowrap px-3 py-3 text-right">總底數</th>
+                      <th className="whitespace-nowrap px-3 py-3 text-right">大(2.8斤)</th>
+                      <th className="whitespace-nowrap px-3 py-3 text-right">小(1.4斤)</th>
+                      <th className="whitespace-nowrap px-3 py-3 text-right">總件數</th>
                       <th className="whitespace-nowrap px-3 py-3">交收日期</th>
                       <th className="whitespace-nowrap px-3 py-3">交收時段</th>
                       <th className="whitespace-nowrap px-3 py-3">面交分類</th>
@@ -984,6 +972,7 @@ export default function CmsDashboard() {
                             ) : (
                               <span className="text-[var(--color-rule-subtle)]">0</span>
                             )}
+                          {order.xoQty > 0 && <span className="block whitespace-nowrap">XO醬 {order.xoQty} 罐</span>}
                           </td>
                           <td className="whitespace-nowrap px-3 py-3 text-right font-bold text-[var(--color-text-primary)]">
                             {order.totalQty}
@@ -1058,8 +1047,8 @@ export default function CmsDashboard() {
                     <tr className="border-b border-[var(--color-border-strong)] bg-[var(--color-bg-canvas)] text-[11px] font-medium text-[var(--color-text-secondary)]">
                       <th className="px-4 py-3">交收日期</th>
                       <th className="px-4 py-3 text-right">訂單數</th>
-                      <th className="px-4 py-3 text-right">大底 (3斤)</th>
-                      <th className="px-4 py-3 text-right">小底 (1斤半)</th>
+                      <th className="px-4 py-3 text-right">大底 (2.8斤)</th>
+                      <th className="px-4 py-3 text-right">小底 (1.4斤)</th>
                       <th className="px-4 py-3 text-right">合計底數</th>
                       <th className="px-4 py-3">狀態分佈</th>
                       <th className="px-4 py-3">港鐵面交站點</th>
@@ -1103,7 +1092,7 @@ export default function CmsDashboard() {
                           {day.smallQty} 底
                         </td>
                         <td className="px-4 py-3.5 text-right font-bold text-[var(--color-text-primary)]">
-                          {day.totalQty} 底
+                          {day.totalQty} 件
                         </td>
                         <td className="px-4 py-3.5 text-[var(--color-text-secondary)]">
                           {[
@@ -1248,17 +1237,18 @@ export default function CmsDashboard() {
                     </dd>
                   </div>
                   <div className="flex justify-between gap-4 py-2.5 tabular-nums">
-                    <dt className="text-[var(--color-text-secondary)]">大底蘿蔔糕（3斤）</dt>
+                    <dt className="text-[var(--color-text-secondary)]">大底蘿蔔糕（2.8斤）</dt>
                     <dd className="font-medium text-[var(--color-text-primary)]">
                       {activeOrder.largeQty} 底（{formatHKD(activeOrder.largeSubtotal)}）
                     </dd>
                   </div>
                   <div className="flex justify-between gap-4 py-2.5 tabular-nums">
-                    <dt className="text-[var(--color-text-secondary)]">小底蘿蔔糕（1斤半）</dt>
+                    <dt className="text-[var(--color-text-secondary)]">小底蘿蔔糕（1.4斤）</dt>
                     <dd className="font-medium text-[var(--color-text-primary)]">
                       {activeOrder.smallQty} 底（{formatHKD(activeOrder.smallSubtotal)}）
                     </dd>
                   </div>
+                  <div className="flex justify-between"><dt>XO醬</dt><dd>{activeOrder.xoQty} 罐（{formatHKD(activeOrder.xoSubtotal)}）</dd></div>
                   <div className="flex justify-between gap-4 py-2.5 tabular-nums">
                     <dt className="text-[var(--color-text-secondary)]">面交附加費</dt>
                     <dd className="font-medium text-[var(--color-text-primary)]">
@@ -1311,7 +1301,8 @@ export default function CmsDashboard() {
                         className="mt-1 min-h-[38px] w-full border border-[var(--color-border-control)] bg-[var(--color-bg-surface)] px-2.5 py-1.5 text-base sm:text-xs"
                       />
                     </div>
-                    <div>
+                    <label className="block">XO醬（HK$80／罐）<input className="block w-full border p-2" type="number" min="0" max="500" value={editDraft.xoQty} onChange={(e) => setEditDraft((prev) => ({ ...prev, xoQty: Number(e.target.value) }))} /></label>
+                <div>
                       <label htmlFor="edit-small-qty" className="block text-[var(--color-text-secondary)]">
                         小底數量
                       </label>
@@ -1368,6 +1359,21 @@ export default function CmsDashboard() {
                       </select>
                     </div>
                   </div>
+                  <label className="block">交收範圍
+                    <select className="ml-2 border p-2" value={editDraft.deliveryZone} onChange={(e) => {
+                      const deliveryZone = e.target.value;
+                      setEditDraft((prev) => ({ ...prev, deliveryZone, mtrLine: deliveryZone === 'hk_island' ? '港島綫' : '', station: deliveryZone === 'hk_island' ? '西灣河' : '' }));
+                    }}>
+                      <option value="hk_island">港島區（免費）</option>
+                      <option value="outside_island" disabled={editDraft.xoQty < 8}>港島綫以外（每單 HK$50）</option>
+                    </select>
+                  </label>
+                  {editDraft.deliveryZone === 'outside_island' ? (
+                    <div className="grid grid-cols-2 gap-2">
+                      <label>港鐵路綫<input className="block w-full border p-2" maxLength={30} value={editDraft.mtrLine} onChange={(e) => setEditDraft((prev) => ({ ...prev, mtrLine: e.target.value }))} /></label>
+                      <label>港鐵站<input className="block w-full border p-2" maxLength={30} value={editDraft.station} onChange={(e) => setEditDraft((prev) => ({ ...prev, station: e.target.value }))} /></label>
+                    </div>
+                  ) : (
                   <div>
                     <label htmlFor="edit-mtr-line" className="block text-[var(--color-text-secondary)]">
                       面交路綫及車站（只限港島區・免費）
@@ -1426,6 +1432,7 @@ export default function CmsDashboard() {
                       </select>
                     </div>
                   </div>
+                  )}
                   <div className="flex justify-end gap-2 pt-2">
                     <button
                       type="button"
@@ -1610,7 +1617,7 @@ export default function CmsDashboard() {
                 </div>
                 <div>
                   <label htmlFor="new-large" className="block text-[var(--color-text-secondary)]">
-                    大底 (3斤｜HK$120)
+                    大底 (2.8斤｜HK$120)
                   </label>
                   <input
                     id="new-large"
@@ -1626,9 +1633,10 @@ export default function CmsDashboard() {
                     className="mt-1 min-h-[38px] w-full border border-[var(--color-border-control)] bg-[var(--color-bg-surface)] px-3 py-2 text-base sm:text-xs"
                   />
                 </div>
+                <label className="block">XO醬（HK$80／罐）<input className="block w-full border p-2" type="number" min="0" max="500" value={newOrderForm.xoQty} onChange={(e) => setNewOrderForm((prev) => ({ ...prev, xoQty: Number(e.target.value) }))} /></label>
                 <div>
                   <label htmlFor="new-small" className="block text-[var(--color-text-secondary)]">
-                    小底 (1斤半｜HK$70)
+                    小底 (1.4斤｜HK$70)
                   </label>
                   <input
                     id="new-small"
@@ -1682,7 +1690,22 @@ export default function CmsDashboard() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <label className="block">交收範圍
+                    <select className="ml-2 border p-2" value={newOrderForm.deliveryZone} onChange={(e) => {
+                      const deliveryZone = e.target.value;
+                      setNewOrderForm((prev) => ({ ...prev, deliveryZone, mtrLine: deliveryZone === 'hk_island' ? '港島綫' : '', station: deliveryZone === 'hk_island' ? '西灣河' : '' }));
+                    }}>
+                      <option value="hk_island">港島區（免費）</option>
+                      <option value="outside_island" disabled={newOrderForm.xoQty < 8}>港島綫以外（每單 HK$50）</option>
+                    </select>
+                  </label>
+                  {newOrderForm.deliveryZone === 'outside_island' ? (
+                    <div className="grid grid-cols-2 gap-2">
+                      <label>港鐵路綫<input className="block w-full border p-2" maxLength={30} value={newOrderForm.mtrLine} onChange={(e) => setNewOrderForm((prev) => ({ ...prev, mtrLine: e.target.value }))} /></label>
+                      <label>港鐵站<input className="block w-full border p-2" maxLength={30} value={newOrderForm.station} onChange={(e) => setNewOrderForm((prev) => ({ ...prev, station: e.target.value }))} /></label>
+                    </div>
+                  ) : (
+                  <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="new-mtr-line" className="block text-[var(--color-text-secondary)]">
                     面交路綫（港島區・免費）
@@ -1728,6 +1751,7 @@ export default function CmsDashboard() {
                   </select>
                 </div>
               </div>
+                  )}
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -1806,6 +1830,7 @@ export default function CmsDashboard() {
                     calculateOrderPricing({
                       largeQty: newOrderForm.largeQty,
                       smallQty: newOrderForm.smallQty,
+                      xoQty: newOrderForm.xoQty,
                       deliveryZone: newOrderForm.deliveryZone,
                     }).totalAmount
                   )}

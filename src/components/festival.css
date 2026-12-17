@@ -1,0 +1,167 @@
+.shop.festival {
+  --snap: cubic-bezier(.22,1.35,.4,1);
+  --color-accent-solid: var(--red);
+  --color-accent-text: var(--red);
+  --color-accent-hover: #681610;
+}
+.festival .route {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; justify-content: space-evenly; align-items: center;
+  background: var(--red); color: white; padding: 8px 0;
+  border-radius: 0 0 28px 28px;
+}
+.festival .route::after {
+  content: ''; position: absolute; inset: auto 3% 0; height: 4px; background: var(--gold);
+  transform-origin: left; transform: scaleX(var(--travel));
+}
+.route a, .route button { padding: 10px 16px; border-radius: 30px; transition: transform .45s var(--snap), background .25s; }
+.route a[aria-current], .route a:hover { background: var(--gold); color: #43160e; transform: rotate(-4deg); }
+.route output, .festival .buy strong, .festival .details button[aria-pressed=true] { animation: punch .5s var(--snap); }
+.festival .menu figure img { border-radius: 52% 48% 58% 42%; }
+.festival .products > div { transition: background .3s, padding .4s var(--snap); border-radius: 24px; }
+.festival .products > [data-picked] { background: #ffdd8e85; padding-inline: 12px; }
+.festival .checkout { display: block; max-width: 860px; margin-inline: auto; }
+.festival .checkout aside { position: relative; top: auto; margin: 70px auto 0; max-width: 640px; }
+.festival .details > section { margin-block: 70px; border: 0; }
+.festival .details h2 { font-size: clamp(26px,4vw,48px); color: var(--red); }
+.festival .details fieldset > .grid:has(button[aria-pressed]) { border: none; gap: 7px; }
+.festival .details fieldset:first-child > .grid:has(button[aria-pressed]) { grid-template-columns: repeat(7,1fr); }
+.festival .details button[aria-pressed] { border-radius: 24px; border: 0; text-align: center; transition: transform .35s var(--snap); }
+.festival .details button[aria-pressed=true] { background: var(--red); color: white; box-shadow: 0 4px var(--gold); }
+.festival .details button[aria-pressed]:hover { transform: translateY(-4px); }
+.festival .checkout :is(input,textarea,select) { transition: box-shadow .25s, transform .35s var(--snap); }
+.festival .checkout :is(input,textarea,select):focus { transform: translateY(-3px); box-shadow: 0 5px var(--gold); }
+.shop.festival .checkout aside > .ticket:first-child {
+  display: flex; align-items: center; justify-content: space-around; background: var(--red);
+  color: var(--gold); padding: 24px 12px; border-radius: 28px 28px 0 0;
+  animation: issue .6s var(--snap); overflow-wrap: anywhere;
+}
+.ticket strong { font: bold clamp(28px,5vw,58px) Georgia,serif; white-space: nowrap; }
+.ticket span { border-left: 2px dashed; padding-left: 5%; max-width: 55%; }
+.festival .ticket + div { border: 0; border-top: 3px dashed var(--red); background: #fffdf6; border-radius: 0 0 32px 32px; }
+.festival .checkout button[type=submit] { transition: transform .4s var(--snap); }
+.festival .checkout button[type=submit]:hover { transform: scale(1.025); }
+.festival .checkout button[type=submit]:disabled { animation: punch .75s alternate infinite; }
+.festival [data-receipt] { animation: issue .7s var(--snap); }
+.festival [data-receipt] h2::after { content: '已提交'; display: inline-block; border: 3px double; border-radius: 50%; padding: 15px 8px; margin-left: 14px; color: var(--red); font-size: 19px; transform: rotate(-14deg); animation: stamp .55s .35s both; }
+@keyframes stamp { from { opacity: 0; transform: scale(2.4) rotate(25deg); } }
+@keyframes issue { from { opacity: 0; transform: translateY(-22px) rotate(-3deg); } }
+@keyframes punch { from { transform: scale(.78); } }
+@keyframes unfold { from { opacity: .25; transform: translateY(36px) rotate(-2deg); } }
+@keyframes spinDish { from { transform: rotate(-16deg) scale(.8); } to { transform: rotate(9deg); } }
+@supports (animation-timeline: view()) {
+  .festival .menu figure img, .festival .products > div, .festival .details > section, .festival .details fieldset, .festival .ticket + div {
+    animation: unfold both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 65%;
+  }
+  .festival .menu figure img { animation-name: spinDish; animation-range: entry 0% exit 100%; }
+}
+@media (max-width: 680px) {
+  .festival .route { font-size: 12px; border-radius: 0 0 14px 14px; }
+  .route a, .route button { padding: 10px 5px; }
+  .festival .festival-actions button { font-size: 11px; }
+  .festival .festival-actions a { font-size: 14px; padding: 13px 14px; }
+  .festival .details fieldset:first-child > .grid:has(button[aria-pressed]) { grid-template-columns: repeat(4,1fr); }
+  .festival .products > [data-picked] { padding-inline: 5px; }
+
+}
+.festival[data-still=yes] *, .festival[data-still=yes] *::after { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.festival:not([data-still])) { scroll-behavior: smooth; }
+}
+
+.festival .story { height: 245svh; min-height: 1200px; }
+.story .poster {
+  --mix: 0;
+  position: sticky;
+  top: 0;
+  background: color-mix(in srgb, #40102a calc(var(--mix) * 100%), #b51a0a);
+}
+.story .scene { position: absolute; inset: 0; pointer-events: none; }
+.story .cake { opacity: calc(1 - var(--mix)); transform: scale(calc(1 - var(--mix) * .18)); }
+.story .sauce {
+  color: #ffbf60;
+  opacity: var(--mix);
+  transform: scale(calc(1.18 - var(--mix) * .18));
+}
+.story .sauce svg { fill: currentColor; animation-direction: reverse; }
+.story .sauce .platter { clip-path: circle(calc(var(--mix) * 72%) at center); }
+.story .cake .festival-type { transform: translateY(calc(var(--mix) * -18%)); }
+.story .sauce .festival-type { transform: translateY(calc((1 - var(--mix)) * 18%)); }
+.story .poster[data-paused=true] .platter { --tilt: 0deg !important; --lift: 0px !important; }
+@media (max-height: 600px) {
+  .story .poster { height: 100svh; }
+  .story .festival-actions { bottom: 1%; }
+}
+.story .cake .festival-type { opacity: clamp(0, 1.5 - var(--mix) * 3, 1); }
+.story .sauce .festival-type { opacity: clamp(0, var(--mix) * 3 - 1.5, 1); }
+
+.festival .dish-flight {
+  display: none;
+  position: fixed;
+  inset: 0 auto auto 0;
+  width: 100px;
+  height: 100px;
+  pointer-events: none;
+  z-index: 6;
+}
+.festival .menu .dish, .festival .dish-flight {
+  object-fit: cover;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px #ffd68a, 0 8px 18px #3a081733;
+}
+.festival [data-flying] .dish-flight { display: block; }
+.festival [data-flying] :is(.platter img, [data-dish=large], [data-dish=xo]) { visibility: hidden; }
+.shop.festival .menu {
+  display: block;
+  margin-top: 0;
+  padding: 48px 0 86px;
+  background: #40102a;
+  box-shadow: 0 0 0 100vmax #40102a;
+  clip-path: inset(0 -100vmax 0 -100vmax round 0 0 50% 50% / 0 0 6% 6%);
+}
+.shop.festival .menu figure { display: none; }
+.festival .selection { margin: auto; max-width: 760px; }
+.shop.festival .selection h1 { color: #ffce81; }
+.shop.festival .selection p { color: #fff0d9; }
+.shop.festival .products > div {
+  padding: 12px 24px 12px 12px;
+  margin-block: 14px;
+  border: none;
+  border-radius: 70px;
+  background: #fff6db;
+  gap: 20px;
+  animation: none;
+  transition: background .4s, box-shadow .4s;
+}
+.shop.festival .products > [data-picked] { background: #ffdb91; box-shadow: 0 0 0 3px #ad663b; }
+.festival .dish { position: static; height: auto; width: 88px; aspect-ratio: 1; transition: rotate .6s var(--snap); }
+.festival .products > div:hover .dish { rotate: -12deg; }
+.festival .item { flex: 1; }
+.shop.festival .continue { background: #ffcb71; color: #40102a; }
+.shop.festival .route { border-radius: 0; background: #40102a; }
+.festival .details > section { position: relative; }
+.festival .details > section::before {
+  content: '';
+  display: block;
+  width: 100%;
+  height: 6px;
+  background: repeating-linear-gradient(90deg, #ac2616 0 14px, transparent 14px 22px);
+  transform-origin: left;
+}
+@supports (animation-timeline: view()) {
+  .festival .details > section::before {
+    animation: draw-route both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 42%;
+  }
+}
+@keyframes draw-route { from { transform: scaleX(0); } }
+@media (max-width: 640px) {
+  .shop.festival .products > div { gap: 12px; padding: 12px; border-radius: 36px; }
+  .festival .dish { width: clamp(48px,15vw,72px); }
+  .festival .buy { flex-direction: column; gap: 2px; }
+  .festival .item span { display: block; }
+  .shop.festival .menu { padding: 18px 0 52px; }
+}

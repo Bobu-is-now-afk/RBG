@@ -55,6 +55,10 @@ export function createDatabase(dbPath) {
     );
   `);
 
+  if (!db.prepare('PRAGMA table_info(orders)').all().some((column) => column.name === 'xo_qty')) {
+    db.exec('ALTER TABLE orders ADD COLUMN xo_qty INTEGER NOT NULL DEFAULT 0');
+  }
+
   function mapOrderRow(row) {
     if (!row) return null;
     return {
@@ -65,6 +69,8 @@ export function createDatabase(dbPath) {
       contactMethod: row.contact_method,
       largeQty: row.large_qty,
       smallQty: row.small_qty,
+      xoQty: row.xo_qty,
+      xoSubtotal: calculateOrderPricing({ xoQty: row.xo_qty }).xoSubtotal,
       totalQty: row.total_qty,
       largeSubtotal: row.large_subtotal,
       smallSubtotal: row.small_subtotal,
@@ -104,17 +110,18 @@ export function createDatabase(dbPath) {
     const pricing = calculateOrderPricing({
       largeQty: data.largeQty,
       smallQty: data.smallQty,
+      xoQty: data.xoQty,
       deliveryZone: data.deliveryZone,
     });
 
     const stmt = db.prepare(`
       INSERT INTO orders (
         order_code, customer_name, phone, contact_method,
-        large_qty, small_qty, total_qty,
+        large_qty, small_qty, xo_qty, total_qty,
         large_subtotal, small_subtotal, delivery_fee, total_amount,
         pickup_date, time_slot, delivery_zone, mtr_line, station,
         notes, seller_notes, status, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
     const result = stmt.run(
@@ -124,6 +131,7 @@ export function createDatabase(dbPath) {
       data.contactMethod || 'WhatsApp',
       pricing.largeQty,
       pricing.smallQty,
+      pricing.xoQty,
       pricing.totalQty,
       pricing.largeSubtotal,
       pricing.smallSubtotal,
@@ -263,6 +271,7 @@ export function createDatabase(dbPath) {
     const pricing = calculateOrderPricing({
       largeQty: nextLargeQty,
       smallQty: nextSmallQty,
+      xoQty: updates.xoQty ?? existing.xoQty,
       deliveryZone: nextDeliveryZone,
     });
 
@@ -280,6 +289,7 @@ export function createDatabase(dbPath) {
         station = ?,
         large_qty = ?,
         small_qty = ?,
+        xo_qty = ?,
         total_qty = ?,
         large_subtotal = ?,
         small_subtotal = ?,
@@ -298,6 +308,7 @@ export function createDatabase(dbPath) {
       nextStation,
       pricing.largeQty,
       pricing.smallQty,
+      pricing.xoQty,
       pricing.totalQty,
       pricing.largeSubtotal,
       pricing.smallSubtotal,
@@ -441,115 +452,6 @@ export function createDatabase(dbPath) {
     db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
   }
 
-  function seedDemoOrders() {
-    const samples = [
-      {
-        data: {
-          customerName: '陳太',
-          phone: '91234567',
-          contactMethod: 'WhatsApp',
-          largeQty: 2,
-          smallQty: 1,
-          pickupDate: '2027-01-23',
-          timeSlot: '10:00 - 13:00 (上午)',
-          deliveryZone: 'hk_island',
-          mtrLine: '港島綫',
-          station: '西灣河',
-          notes: '想盡量早上11點左右A出口交收，唔該晒',
-        },
-        status: 'Finished',
-        sellerNotes: '已收現金 HK$310',
-      },
-      {
-        data: {
-          customerName: '張先生',
-          phone: '62345678',
-          contactMethod: 'WhatsApp',
-          largeQty: 3,
-          smallQty: 0,
-          pickupDate: '2027-01-25',
-          timeSlot: '17:00 - 20:00 (傍晚)',
-          deliveryZone: 'hk_island',
-          mtrLine: '港島綫',
-          station: '銅鑼灣',
-          notes: '少辣，送禮用想要多兩個紙袋',
-        },
-        status: 'to be delivered',
-        sellerNotes: '約咗F出口等',
-      },
-      {
-        data: {
-          customerName: '林小姐',
-          phone: '53456789',
-          contactMethod: 'WhatsApp',
-          largeQty: 6,
-          smallQty: 4,
-          pickupDate: '2027-01-28',
-          timeSlot: '13:00 - 17:00 (下午)',
-          deliveryZone: 'hk_island',
-          mtrLine: '將軍澳綫',
-          station: '鰂魚涌',
-          notes: '公司團購，共10底，請幫手分開兩袋裝',
-        },
-        status: 'making in progress',
-        sellerNotes: '大單，已收25%訂金，記得帶夠環保袋',
-      },
-      {
-        data: {
-          customerName: '黃生',
-          phone: '98765432',
-          contactMethod: '致電聯絡',
-          largeQty: 1,
-          smallQty: 2,
-          pickupDate: '2027-01-30',
-          timeSlot: '13:00 - 17:00 (下午)',
-          deliveryZone: 'hk_island',
-          mtrLine: '港島綫',
-          station: '太古',
-          notes: '請問可以兩點半左右交收嗎？',
-        },
-        status: 'Not read',
-        sellerNotes: '',
-      },
-      {
-        data: {
-          customerName: '何小姐',
-          phone: '67891234',
-          contactMethod: 'WhatsApp',
-          largeQty: 0,
-          smallQty: 2,
-          pickupDate: '2027-02-02',
-          timeSlot: '20:00 - 21:30 (晚上)',
-          deliveryZone: 'hk_island',
-          mtrLine: '港島綫',
-          station: '西灣河',
-          notes: '走蝦米可以嗎？如果唔得照正常都OK',
-        },
-        status: 'Not read',
-        sellerNotes: '',
-      },
-      {
-        data: {
-          customerName: '李先生',
-          phone: '94561234',
-          contactMethod: 'WhatsApp',
-          largeQty: 1,
-          smallQty: 0,
-          pickupDate: '2027-01-24',
-          timeSlot: '10:00 - 13:00 (上午)',
-          deliveryZone: 'hk_island',
-          mtrLine: '港島綫',
-          station: '柴灣',
-          notes: '臨時改期所以取消',
-        },
-        status: 'rejected',
-        sellerNotes: '客人WhatsApp通知取消訂單',
-      },
-    ];
-
-    return samples.map((s) => createOrder(s.data, s.status, s.sellerNotes));
-  }
-
   return {
     db,
     createOrder,
@@ -563,6 +465,5 @@ export function createDatabase(dbPath) {
     createSession,
     validateSession,
     deleteSession,
-    seedDemoOrders,
   };
 }

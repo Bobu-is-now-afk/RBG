@@ -1,4 +1,6 @@
-import React, { useMemo, useRef, useState } from 'react';
+import { createDishFlight } from './dishFlight.js';
+import FestivalRoute from './FestivalRoute.jsx';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CONTACT_METHODS,
   DEPOSIT_FREE_MAX_QTY,
@@ -23,6 +25,7 @@ const INITIAL_FORM = {
   contactMethod: 'WhatsApp',
   largeQty: 1,
   smallQty: 0,
+  xoQty: 0,
   pickupDate: PICKUP_DATES[0].value,
   timeSlot: PICKUP_TIME_SLOTS[0],
   deliveryZone: 'hk_island',
@@ -31,7 +34,79 @@ const INITIAL_FORM = {
   notes: '',
 };
 
+function FestivalScene({ xo }) {
+  const ring = xo ? '手工 XO 醬　✳　每罐港幣八十元　✳　' : '香港手工蘿蔔糕　✳　新春限定　✳　';
+  return (
+    <div className={xo ? 'scene sauce' : 'scene cake'}>
+      <div className="festival-type" aria-hidden="true">
+        <span>{xo ? '一匙' : '年年'}</span><span>{xo ? '惹味' : '糕升'}</span>
+      </div>
+      <div className="platter">
+        <img src={xo ? '/xo.jpg' : '/turnip-cake.jpg'} alt={xo ? 'XO 醬示意圖' : '香煎蘿蔔糕配 XO 醬，食用示意圖'} />
+        <svg viewBox="0 0 400 400" aria-hidden="true">
+          <defs><path id="rim" d="M200 200m-178 0a178 178 0 1 1 356 0a178 178 0 1 1 -356 0"/></defs>
+          <text><textPath href="#rim" textLength="1117">{ring.repeat(2)}</textPath></text>
+        </svg>
+      </div>
+    </div>
+  );
+}
+
+function FestivalPoster({ paused, setPaused }) {
+  const story = useRef(null);
+  useEffect(() => {
+    const track = story.current;
+    const stage = track.firstElementChild;
+    const paintFlight = createDishFlight(track, stage);
+    let frame;
+    function paint() {
+      const distance = track.offsetHeight - stage.offsetHeight;
+      const progress = -track.getBoundingClientRect().top / Math.max(distance, 1);
+      const mix = paused ? Number(progress >= .5) : Math.min(1, Math.max(0, (progress - .15) / .65));
+      stage.style.setProperty('--mix', mix);
+      if (paused) track.closest('form').removeAttribute('data-flying');
+      else paintFlight();
+    }
+    function schedule() {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(paint);
+    }
+    paint();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+    };
+  }, [paused]);
+
+  function followPointer(event) {
+    if (paused || event.pointerType !== 'mouse') return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = (event.clientX - rect.left) / rect.width - 0.5;
+    const y = (event.clientY - rect.top) / rect.height - 0.5;
+    event.currentTarget.style.setProperty('--tilt', (x * 18) + 'deg');
+    event.currentTarget.style.setProperty('--lift', (y * 35) + 'px');
+  }
+
+  return (
+    <div className="story" ref={story}>
+      <section className="poster" aria-label="蘿蔔糕與 XO 醬" data-paused={paused} onPointerMove={followPointer}>
+        <FestivalScene xo={false} />
+        <FestivalScene xo />
+        <div className="festival-actions">
+          <a href="#menu">選購商品 ↓</a>
+          <button type="button" onClick={() => setPaused(!paused)}>{paused ? '播放動畫' : '暫停動畫'}</button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 export default function CustomerBooking() {
+  const showcase = new URLSearchParams(window.location.search).has('showcase');
+  const [paused, setPaused] = useState(() => showcase && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [activeTab, setActiveTab] = useState('book'); // 'book' | 'lookup'
   const [form, setForm] = useState(INITIAL_FORM);
   const [errors, setErrors] = useState({});
@@ -58,14 +133,21 @@ export default function CustomerBooking() {
       calculateOrderPricing({
         largeQty: form.largeQty,
         smallQty: form.smallQty,
+        xoQty: form.xoQty,
         deliveryZone: form.deliveryZone,
       }),
-    [form.largeQty, form.smallQty, form.deliveryZone]
+    [form.largeQty, form.smallQty, form.xoQty, form.deliveryZone]
   );
 
   function updateQty(field, nextVal) {
     const parsed = Math.max(0, Math.min(500, Number.parseInt(nextVal, 10) || 0));
-    setForm((prev) => ({ ...prev, [field]: parsed }));
+    setForm((prev) => {
+      if (field === 'xoQty' && parsed < 8 && prev.deliveryZone === 'outside_island') {
+        setStatusAnnouncement('XO醬少於 8 罐，請重新選擇港島區車站');
+        return { ...prev, xoQty: parsed, deliveryZone: 'hk_island', mtrLine: '港島綫', station: '' };
+      }
+      return { ...prev, [field]: parsed };
+    });
     setErrors((prev) => ({ ...prev, quantity: undefined, deliveryZone: undefined }));
   }
 
@@ -123,7 +205,7 @@ export default function CustomerBooking() {
       }
       setCreatedOrder(data.order);
       setStatusAnnouncement(`預約已提交，訂單編號為 ${data.order.orderCode}。`);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: showcase ? 'instant' : 'smooth' });
     } catch {
       setSubmitError('未能連接伺服器，請檢查網絡連線後再試。');
     } finally {
@@ -179,156 +261,15 @@ export default function CustomerBooking() {
   }
 
   return (
-    <div className="mx-auto max-w-[1400px] px-5 py-8 sm:px-8 lg:py-12">
-      {/* Persistent polite live region for announcements */}
-      <div role="status" aria-live="polite" className="sr-only">
-        {statusAnnouncement}
-      </div>
-
-      {/* Asymmetric Editorial Masthead */}
-      <section className="grid gap-8 border-b border-[var(--color-border-strong)] pb-8 lg:grid-cols-12 lg:items-end">
-        <div className="min-w-0 lg:col-span-7">
-          <div className="text-xs font-medium tracking-[0.18em] text-[var(--color-accent-text)]">
-            季節限定手作預約・二零二七
-          </div>
-          <h1 className="font-serif-tc mt-3 text-4xl font-bold leading-[1.12] tracking-[-0.02em] text-[var(--color-text-primary)] sm:text-5xl lg:text-6xl">
-            自家製傳統蘿蔔糕
-          </h1>
-          <p className="mt-4 max-w-[65ch] text-sm leading-[1.6] text-[var(--color-text-secondary)] sm:text-base">
-            選用清甜白蘿蔔手切絲，配以足料臘腸、瑤柱與蝦米每日新鮮蒸製。只限港島區港鐵站站內交收，費用全免；七件或以下免費預訂，八件或以上需付兩成五（25%）訂金確認訂單。提交後我們會經 WhatsApp 與你確認訂單。
-          </p>
-        </div>
-
-        {/* Right Masthead Metadata Ledger */}
-        <div className="border-t border-[var(--color-rule-subtle)] pt-5 lg:col-span-5 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
-          <dl className="divide-y divide-[var(--color-rule-subtle)] text-xs sm:text-sm">
-            <div className="flex justify-between gap-4 py-2.5">
-              <dt className="shrink-0 text-[var(--color-text-secondary)]">期間限定取糕</dt>
-              <dd className="text-right font-medium tabular-nums text-[var(--color-text-primary)]">
-                1月23日 — 2月5日
-              </dd>
-            </div>
-            <div className="flex justify-between gap-4 py-2.5">
-              <dt className="shrink-0 text-[var(--color-text-secondary)]">交收方式</dt>
-              <dd className="text-right font-medium text-[var(--color-text-primary)]">
-                只限港島區港鐵站站內交收（免費）
-              </dd>
-            </div>
-            <div className="flex justify-between gap-4 py-2.5">
-              <dt className="shrink-0 text-[var(--color-text-secondary)]">訂金安排</dt>
-              <dd className="text-right font-medium text-[var(--color-text-primary)]">
-                7件或以下免訂金・8件或以上收25%訂金
-              </dd>
-            </div>
-            <div className="flex justify-between gap-4 py-2.5">
-              <dt className="shrink-0 text-[var(--color-text-secondary)]">確認方式</dt>
-              <dd className="text-right font-medium text-[var(--color-text-primary)]">
-                提交後經 WhatsApp 確認訂單
-              </dd>
-            </div>
-          </dl>
-        </div>
-      </section>
-
-      {/* Prominent Full-Width Two-Column Mode Index Switcher */}
-      <nav
-        aria-label="顧客功能切換"
-        className="grid grid-cols-1 border-x border-b border-[var(--color-border-strong)] sm:grid-cols-2"
-      >
-        <button
-          type="button"
-          onClick={() => setActiveTab('book')}
-          aria-pressed={activeTab === 'book'}
-          className={`flex min-h-[76px] items-center justify-between gap-4 border-b border-[var(--color-border-strong)] px-5 py-4 text-left transition-colors duration-150 sm:border-b-0 sm:border-r sm:px-6 sm:py-5 ${
-            activeTab === 'book'
-              ? 'bg-[var(--color-accent-solid)] text-[var(--color-accent-on-solid)]'
-              : 'bg-[var(--color-bg-surface)] text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)]'
-          }`}
-        >
-          <div className="min-w-0">
-            <div className="flex items-baseline gap-2.5">
-              <span
-                className={`font-serif-tc shrink-0 text-sm font-bold tracking-[0.05em] ${
-                  activeTab === 'book'
-                    ? 'text-[var(--color-bg-canvas)]'
-                    : 'text-[var(--color-accent-text)]'
-                }`}
-              >
-                01
-              </span>
-              <span className="font-serif-tc text-lg font-bold leading-[1.25] sm:text-xl">
-                填寫面交預約表
-              </span>
-            </div>
-            <p
-              className={`mt-1 text-xs leading-[1.5] ${
-                activeTab === 'book'
-                  ? 'text-[var(--color-bg-canvas)]'
-                  : 'text-[var(--color-text-secondary)]'
-              }`}
-            >
-              選購大／小底蘿蔔糕、指定取糕日期及港鐵站面交地點
-            </p>
-          </div>
-          <span
-            aria-hidden="true"
-            className={`shrink-0 text-xs font-medium tracking-wide ${
-              activeTab === 'book'
-                ? 'text-[var(--color-accent-on-solid)]'
-                : 'text-[var(--color-accent-text)]'
-            }`}
-          >
-            {activeTab === 'book' ? '● 進行中' : '前往預約 →'}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('lookup')}
-          aria-pressed={activeTab === 'lookup'}
-          className={`flex min-h-[76px] items-center justify-between gap-4 px-5 py-4 text-left transition-colors duration-150 sm:px-6 sm:py-5 ${
-            activeTab === 'lookup'
-              ? 'bg-[var(--color-accent-solid)] text-[var(--color-accent-on-solid)]'
-              : 'bg-[var(--color-bg-surface)] text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)]'
-          }`}
-        >
-          <div className="min-w-0">
-            <div className="flex items-baseline gap-2.5">
-              <span
-                className={`font-serif-tc shrink-0 text-sm font-bold tracking-[0.05em] ${
-                  activeTab === 'lookup'
-                    ? 'text-[var(--color-bg-canvas)]'
-                    : 'text-[var(--color-accent-text)]'
-                }`}
-              >
-                02
-              </span>
-              <span className="font-serif-tc text-lg font-bold leading-[1.25] sm:text-xl">
-                查詢預約訂單狀態
-              </span>
-            </div>
-            <p
-              className={`mt-1 text-xs leading-[1.5] ${
-                activeTab === 'lookup'
-                  ? 'text-[var(--color-bg-canvas)]'
-                  : 'text-[var(--color-text-secondary)]'
-              }`}
-            >
-              輸入訂單編號及手提電話，即時查看製作與交收進度
-            </p>
-          </div>
-          <span
-            aria-hidden="true"
-            className={`shrink-0 text-xs font-medium tracking-wide ${
-              activeTab === 'lookup'
-                ? 'text-[var(--color-accent-on-solid)]'
-                : 'text-[var(--color-accent-text)]'
-            }`}
-          >
-            {activeTab === 'lookup' ? '● 查詢中' : '立即查詢 →'}
-          </span>
-        </button>
-      </nav>
+    <div className={showcase ? 'shop festival' : 'shop kitchen'} data-still={showcase && paused ? 'yes' : undefined}>
+      <div role="status" className="sr-only">{statusAnnouncement}</div>
+      <header className="shop-head">
+        <strong className="font-serif-tc">香港手工蘿蔔糕</strong>
+        <nav aria-label="顧客功能">
+          <button type="button" aria-pressed={activeTab === 'book'} onClick={() => setActiveTab('book')}>預訂</button>
+          <button type="button" aria-pressed={activeTab === 'lookup'} onClick={() => setActiveTab('lookup')}>查訂單</button>
+        </nav>
+      </header>
 
       {/* TAB 02: Order Lookup */}
       {activeTab === 'lookup' && (
@@ -403,7 +344,7 @@ export default function CustomerBooking() {
 
           <div className="min-w-0 lg:col-span-7 lg:border-l lg:border-[var(--color-rule-subtle)] lg:pl-10">
             {lookupResult ? (
-              <div className="border-t-2 border-b-2 border-[var(--color-border-strong)] py-6">
+            <div className="border-t-2 border-b-2 border-[var(--color-border-strong)] py-6">
                 <div className="flex flex-wrap items-baseline justify-between gap-4 border-b border-[var(--color-rule-subtle)] pb-4">
                   <div>
                     <div className="text-xs text-[var(--color-text-secondary)]">訂單編號</div>
@@ -431,11 +372,12 @@ export default function CustomerBooking() {
                   <div className="flex justify-between gap-4 py-3">
                     <dt className="shrink-0 text-[var(--color-text-secondary)]">訂購規格與數量</dt>
                     <dd className="text-right font-medium tabular-nums text-[var(--color-text-primary)]">
-                      {lookupResult.largeQty > 0 && `大底(3斤) × ${lookupResult.largeQty}`}
+                      {lookupResult.largeQty > 0 && `大底(2.8斤) × ${lookupResult.largeQty}`}
                       {lookupResult.largeQty > 0 && lookupResult.smallQty > 0 && ' ＋ '}
-                      {lookupResult.smallQty > 0 && `小底(1斤半) × ${lookupResult.smallQty}`}
+                      {lookupResult.smallQty > 0 && `小底(1.4斤) × ${lookupResult.smallQty}`}
+                      {lookupResult.xoQty > 0 && ` XO醬 × ${lookupResult.xoQty}罐`}
                       <span className="ml-2 text-[var(--color-text-secondary)]">
-                        （共 {lookupResult.totalQty} 底）
+                        （共 {lookupResult.totalQty} 件）
                       </span>
                     </dd>
                   </div>
@@ -501,7 +443,7 @@ export default function CustomerBooking() {
 
       {/* Confirmation Receipt Screen */}
       {activeTab === 'book' && createdOrder && (
-        <section className="mt-10 grid gap-10 lg:grid-cols-12">
+        <section data-receipt={showcase ? 'yes' : undefined} className="mt-10 grid gap-10 lg:grid-cols-12">
           <div className="min-w-0 lg:col-span-5">
             <div className="text-xs font-medium tracking-[0.16em] text-[var(--color-accent-text)]">
               預約確認 RECEIPT
@@ -550,7 +492,7 @@ export default function CustomerBooking() {
                 </dd>
               </div>
               <div className="flex justify-between gap-4 py-3">
-                <dt className="shrink-0 text-[var(--color-text-secondary)]">取糕日期及時段</dt>
+                <dt className="shrink-0 text-[var(--color-text-secondary)]">取貨日期及時段</dt>
                 <dd className="text-right font-medium text-[var(--color-text-primary)]">
                   {formatPickupDate(createdOrder.pickupDate)}・{createdOrder.timeSlot}
                 </dd>
@@ -564,17 +506,18 @@ export default function CustomerBooking() {
               {createdOrder.largeQty > 0 && (
                 <div className="flex justify-between gap-4 py-3">
                   <dt className="text-[var(--color-text-secondary)]">
-                    大底蘿蔔糕（3斤）× {createdOrder.largeQty}
+                    大底蘿蔔糕（2.8斤）× {createdOrder.largeQty}
                   </dt>
                   <dd className="font-medium tabular-nums text-[var(--color-text-primary)]">
                     {formatHKD(createdOrder.largeSubtotal)}
                   </dd>
                 </div>
               )}
-              {createdOrder.smallQty > 0 && (
+              {createdOrder.xoQty > 0 && (<div className="flex justify-between"><dt>XO醬 × {createdOrder.xoQty}罐</dt><dd>{formatHKD(createdOrder.xoSubtotal)}</dd></div>)}
+{createdOrder.smallQty > 0 && (
                 <div className="flex justify-between gap-4 py-3">
                   <dt className="text-[var(--color-text-secondary)]">
-                    小底蘿蔔糕（1斤半）× {createdOrder.smallQty}
+                    小底蘿蔔糕（1.4斤）× {createdOrder.smallQty}
                   </dt>
                   <dd className="font-medium tabular-nums text-[var(--color-text-primary)]">
                     {formatHKD(createdOrder.smallSubtotal)}
@@ -582,8 +525,8 @@ export default function CustomerBooking() {
                 </div>
               )}
               <div className="flex justify-between gap-4 py-3">
-                <dt className="text-[var(--color-text-secondary)]">站內交收附加費</dt>
-                <dd className="font-medium tabular-nums text-[var(--color-text-primary)]">免費</dd>
+<dt className="text-[var(--color-text-secondary)]">站內交收附加費</dt>
+                <dd className="font-medium tabular-nums text-[var(--color-text-primary)]">{createdOrder.deliveryFee ? formatHKD(createdOrder.deliveryFee) : '免費'}</dd>
               </div>
               {createdOrder.requiresDeposit ? (
                 <>
@@ -636,56 +579,42 @@ export default function CustomerBooking() {
         <form
           onSubmit={handleSubmit}
           noValidate
-          className="mt-10 grid gap-12 lg:grid-cols-12 lg:items-start"
+          className="booking"
         >
-          {/* Left 8 Columns: Numbered Open Chapters */}
-          <div className="min-w-0 space-y-12 lg:col-span-8">
-            {/* Chapter 01: Sizes & Quantities */}
-            <section className="grid gap-6 pt-2 lg:grid-cols-12">
-              <div className="lg:col-span-4">
-                <div className="font-serif-tc text-xs font-bold tracking-[0.05em] text-[var(--color-accent-text)]">
-                  01
-                </div>
-                <h2 className="font-serif-tc mt-1 text-xl font-bold leading-[1.25] text-[var(--color-text-primary)]">
-                  選擇蘿蔔糕規格
-                </h2>
-                <p className="mt-2 text-xs leading-[1.6] text-[var(--color-text-secondary)]">
-                  可單選大底、小底或同時選購。足料臘腸瑤柱蝦米每日手工蒸製。
-                </p>
-              </div>
-
-              <div className="divide-y divide-[var(--color-rule-subtle)] border-t border-b border-[var(--color-border-strong)] lg:col-span-8">
-                {['large', 'small'].map((key) => {
+          {showcase && <>
+            <FestivalPoster paused={paused} setPaused={setPaused} />
+            <img className="dish-flight" data-product="large" src="/turnip-cake.jpg" alt="" />
+            <img className="dish-flight" data-product="xo" src="/xo.jpg" alt="" />
+            <FestivalRoute paused={paused} setPaused={setPaused} amount={pricing.totalAmount} />
+          </>}
+          <section className="menu" id="menu">
+            <figure>
+              <img src="/turnip-cake.jpg" alt="香煎蘿蔔糕配 XO 醬，食用示意圖" fetchPriority="high" />
+              <figcaption>食用示意圖</figcaption>
+              {!showcase && <span className="seal" aria-hidden="true">新春<br />手作</span>}
+            </figure>
+            <div className="selection">
+              <h1 className="font-serif-tc">{showcase ? '蘿蔔糕與 XO 醬' : '新春糕點預訂'}</h1>
+              <p>2027 年 1 月 23 日至 2 月 5 日，港鐵站面交</p>
+              <div className="products">
+                {Object.keys(PRODUCTS).map((key) => {
                   const prod = PRODUCTS[key];
-                  const qtyField = key === 'large' ? 'largeQty' : 'smallQty';
+                  const qtyField = key + 'Qty';
                   const inputId = `qty-${key}`;
                   const qty = form[qtyField];
                   return (
                     <div
                       key={key}
+                      data-picked={showcase && qty > 0 ? 'yes' : undefined}
                       className="flex flex-col justify-between gap-4 py-5 sm:flex-row sm:items-center"
                     >
-                      <div className="min-w-0 max-w-sm">
-                        <div className="flex items-baseline gap-3">
-                          <label
-                            htmlFor={inputId}
-                            className="text-base font-bold text-[var(--color-text-primary)]"
-                          >
-                            {prod.name}
-                          </label>
-                          <span className="shrink-0 text-xs text-[var(--color-text-secondary)]">
-                            {prod.weightLabel}
-                          </span>
-                        </div>
-                        <p className="mt-1 text-xs leading-[1.55] text-[var(--color-text-secondary)]">
-                          {prod.description}
-                        </p>
+                      {showcase && <img className="dish" data-dish={key} alt="" src={key === 'xo' ? '/xo.jpg' : '/turnip-cake.jpg'} />}
+                      <div className="item">
+                        <label htmlFor={inputId}>{prod.name}</label>
+                        <span>{prod.weightLabel}</span>
                       </div>
-
-                      <div className="flex shrink-0 items-center justify-between gap-6 sm:justify-end">
-                        <div className="font-serif-tc text-lg font-bold tabular-nums text-[var(--color-accent-text)]">
-                          {formatHKD(prod.price)}
-                        </div>
+                      <div className="buy">
+                        <strong key={showcase ? qty : undefined}>{formatHKD(prod.price)}</strong>
                         <div className="flex items-center border border-[var(--color-border-strong)] bg-[var(--color-bg-surface)]">
                           <button
                             type="button"
@@ -732,16 +661,22 @@ export default function CustomerBooking() {
                   {errors.quantity}
                 </p>
               )}
-            </section>
-
-            {/* Chapter 02: Pickup Date & Time */}
+              <p className="terms">每斤 500 克。合共 8 件起收取 25% 訂金。<br />XO 醬滿 8 罐可選港島綫以外交收，每單加 HK$50。</p>
+              <a className="continue" href="#pickup">
+                <span>選擇交收時間</span>
+                <span aria-live="polite">{pricing.totalQty} 件　{formatHKD(pricing.totalAmount)}</span>
+              </a>
+            </div>
+          </section>
+          <div className="checkout" id="pickup">
+          <div className="details space-y-10">
             <section className="grid gap-6 border-t border-[var(--color-border-strong)] pt-8 lg:grid-cols-12">
               <div className="lg:col-span-4">
                 <div className="font-serif-tc text-xs font-bold tracking-[0.05em] text-[var(--color-accent-text)]">
                   02
                 </div>
                 <h2 className="font-serif-tc mt-1 text-xl font-bold leading-[1.25] text-[var(--color-text-primary)]">
-                  取糕日期及時段
+                  取貨日期及時段
                 </h2>
                 <p className="mt-2 text-xs leading-[1.6] text-[var(--color-text-secondary)]">
                   只限 1月23日 至 2月5日 期間面交取貨，請選擇日期與大約交收時段。
@@ -751,7 +686,7 @@ export default function CustomerBooking() {
               <div className="space-y-6 lg:col-span-8">
                 <fieldset>
                   <legend className="mb-2 text-xs font-medium text-[var(--color-text-secondary)]">
-                    選擇取糕日期（1月23日 – 2月5日）
+                    選擇取貨日期（1月23日 – 2月5日）
                   </legend>
                   <div className="grid grid-cols-2 border-l border-t border-[var(--color-border-control)] sm:grid-cols-4 md:grid-cols-7">
                     {PICKUP_DATES.map((d) => {
@@ -822,7 +757,7 @@ export default function CustomerBooking() {
             </section>
 
             {/* Chapter 03: MTR Meetup Location — Native fieldset/radio/label */}
-            <section className="grid gap-6 border-t border-[var(--color-border-strong)] pt-8 lg:grid-cols-12">
+            <section id={showcase ? 'station' : undefined} className="grid gap-6 border-t border-[var(--color-border-strong)] pt-8 lg:grid-cols-12">
               <div className="lg:col-span-4">
                 <div className="font-serif-tc text-xs font-bold tracking-[0.05em] text-[var(--color-accent-text)]">
                   03
@@ -831,7 +766,7 @@ export default function CustomerBooking() {
                   港鐵站面交地點
                 </h2>
                 <p className="mt-2 text-xs leading-[1.6] text-[var(--color-text-secondary)]">
-                  只限港島區港鐵站站內交收，費用全免。中轉站（如北角、鰂魚涌、金鐘）可於所屬任何一綫選擇。
+                  港島區港鐵站站內交收免費，XO醬滿 8 罐可安排港島綫以外交收（每單加 HK$50）。中轉站（如北角、鰂魚涌、金鐘）可於所屬任何一綫選擇。
                 </p>
               </div>
 
@@ -839,16 +774,36 @@ export default function CustomerBooking() {
                 <legend className="sr-only">港島區港鐵站面交地點</legend>
                 <div className="flex items-baseline justify-between gap-4">
                   <span className="text-sm font-bold text-[var(--color-text-primary)]">
-                    港島區港鐵站（站內交收）
+                    港鐵站內交收
                   </span>
                   <span className="shrink-0 text-xs font-medium tabular-nums text-[var(--color-accent-text)]">
-                    免費
+                    {pricing.deliveryFee ? formatHKD(pricing.deliveryFee) : '免費'}
                   </span>
                 </div>
                 <p className="mt-1 text-xs leading-[1.55] text-[var(--color-text-secondary)]">
-                  於所選車站站內閘口／出口面交，不設附加費及最低數量限制。
+                  請選擇交收範圍，再填寫路綫及車站。
                 </p>
 
+                <label className="mt-3 block">
+                  交收範圍
+                  <select className="ml-2 border p-2" value={form.deliveryZone} onChange={(e) => {
+                    const deliveryZone = e.target.value;
+                    setForm((prev) => ({
+                      ...prev, deliveryZone,
+                      mtrLine: deliveryZone === 'hk_island' ? '港島綫' : '',
+                      station: deliveryZone === 'hk_island' ? '西灣河' : '',
+                    }));
+                  }}>
+                    <option value="hk_island">港島區（免費）</option>
+                    <option value="outside_island" disabled={form.xoQty < 8}>港島綫以外（8 罐起，每單 HK$50）</option>
+                  </select>
+                </label>
+                {form.deliveryZone === 'outside_island' ? (
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                    <label>港鐵路綫<input className="block w-full border p-2" maxLength={30} required value={form.mtrLine} onChange={(e) => setForm((prev) => ({ ...prev, mtrLine: e.target.value }))} /></label>
+                    <label>港鐵站<input className="block w-full border p-2" maxLength={30} required value={form.station} onChange={(e) => setForm((prev) => ({ ...prev, station: e.target.value }))} /></label>
+                  </div>
+                ) : (
                 <div className="mt-3 grid gap-3 sm:grid-cols-2">
                   <div>
                     <label
@@ -886,6 +841,7 @@ export default function CustomerBooking() {
                       }
                       className="mt-1.5 min-h-[44px] w-full border border-[var(--color-border-control)] bg-[var(--color-bg-surface)] px-3 py-2 text-base text-[var(--color-text-primary)] focus:border-[var(--color-border-strong)] sm:text-sm"
                     >
+                      {!form.station && <option value="">請選擇車站</option>}
                       {(HK_ISLAND_LINES[form.mtrLine] || []).map((st) => (
                         <option key={st} value={st}>
                           {form.mtrLine} — {st}站
@@ -894,6 +850,7 @@ export default function CustomerBooking() {
                     </select>
                   </div>
                 </div>
+                )}
               </fieldset>
 
               {(errors.deliveryZone || errors.station) && (
@@ -907,7 +864,7 @@ export default function CustomerBooking() {
             </section>
 
             {/* Chapter 04: Contact Info & Remarks */}
-            <section className="grid gap-6 border-t border-[var(--color-border-strong)] pt-8 lg:grid-cols-12">
+            <section id={showcase ? 'contact' : undefined} className="grid gap-6 border-t border-[var(--color-border-strong)] pt-8 lg:grid-cols-12">
               <div className="lg:col-span-4">
                 <div className="font-serif-tc text-xs font-bold tracking-[0.05em] text-[var(--color-accent-text)]">
                   04
@@ -1055,21 +1012,25 @@ export default function CustomerBooking() {
           </div>
 
           {/* Right 4 Columns: Open Hairline Order Tally Ledger */}
-          <aside className="lg:sticky lg:top-8 lg:col-span-4">
+          <aside id={showcase ? 'review' : undefined} className="lg:sticky lg:top-8 lg:col-span-4">
+            {showcase && <div className="ticket" key={form.pickupDate + form.timeSlot + form.station}>
+              <strong>{form.pickupDate.slice(5).replace('-', ' / ')}</strong>
+              <span>{form.timeSlot.split(' (')[0]}<br />{form.station ? form.station + '站' : '請選擇車站'}</span>
+            </div>}
             <div className="border-t-2 border-b-2 border-[var(--color-border-strong)] bg-[var(--color-bg-surface)] p-6">
               <div className="flex items-baseline justify-between border-b border-[var(--color-rule-subtle)] pb-3">
                 <h3 className="font-serif-tc text-lg font-bold text-[var(--color-text-primary)]">
-                  預約明細單
+                  訂單明細
                 </h3>
                 <span className="text-xs tabular-nums text-[var(--color-text-secondary)]">
-                  {pricing.totalQty} 底・{pricing.totalWeightCatties} 斤
+                  {pricing.totalQty} 件・蘿蔔糕 {pricing.totalWeightCatties} 斤（1斤 = 500克）
                 </span>
               </div>
 
               <dl className="divide-y divide-[var(--color-rule-subtle)] text-xs sm:text-sm">
                 <div className="flex justify-between gap-4 py-3">
                   <dt className="text-[var(--color-text-secondary)]">
-                    大底蘿蔔糕（3斤）× {pricing.largeQty}
+                    大底蘿蔔糕（2.8斤）× {pricing.largeQty}
                   </dt>
                   <dd className="shrink-0 font-medium tabular-nums text-[var(--color-text-primary)]">
                     {formatHKD(pricing.largeSubtotal)}
@@ -1077,14 +1038,14 @@ export default function CustomerBooking() {
                 </div>
                 <div className="flex justify-between gap-4 py-3">
                   <dt className="text-[var(--color-text-secondary)]">
-                    小底蘿蔔糕（1斤半）× {pricing.smallQty}
+                    小底蘿蔔糕（1.4斤）× {pricing.smallQty}
                   </dt>
                   <dd className="shrink-0 font-medium tabular-nums text-[var(--color-text-primary)]">
                     {formatHKD(pricing.smallSubtotal)}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-4 py-3">
-                  <dt className="text-[var(--color-text-secondary)]">取糕日期</dt>
+                  <dt className="text-[var(--color-text-secondary)]">取貨日期</dt>
                   <dd className="text-right font-medium text-[var(--color-text-primary)]">
                     {formatPickupDate(form.pickupDate)}
                   </dd>
@@ -1101,10 +1062,11 @@ export default function CustomerBooking() {
                     {form.mtrLine} {form.station}站
                   </dd>
                 </div>
+                {pricing.xoQty > 0 && (<div className="flex justify-between"><dt>XO醬 × {pricing.xoQty}罐</dt><dd>{formatHKD(pricing.xoSubtotal)}</dd></div>)}
                 <div className="flex justify-between gap-4 py-3">
                   <dt className="text-[var(--color-text-secondary)]">站內交收附加費</dt>
                   <dd className="shrink-0 font-medium tabular-nums text-[var(--color-text-primary)]">
-                    免費 (HK$0)
+                    {pricing.deliveryFee ? formatHKD(pricing.deliveryFee) : '免費 (HK$0)'}
                   </dd>
                 </div>
                 {pricing.requiresDeposit ? (
@@ -1182,6 +1144,7 @@ export default function CustomerBooking() {
               </p>
             </div>
           </aside>
+          </div>
         </form>
       )}
     </div>
