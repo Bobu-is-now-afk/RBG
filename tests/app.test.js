@@ -110,7 +110,8 @@ test('pricing, deposit tiers, and HK Island line/station validation', () => {
 });
 
 test('API lifecycle: booking, lookup, passcode login, CMS stats, filters, and status updates', async () => {
-  const { app } = createApp({ dbPath: ':memory:' });
+  const passcode = crypto.randomUUID();
+  const { app } = createApp({ dbPath: ':memory:', passcode });
   const server = app.listen(0);
   const { port } = server.address();
   const baseUrl = `http://127.0.0.1:${port}`;
@@ -206,7 +207,7 @@ test('API lifecycle: booking, lookup, passcode login, CMS stats, filters, and st
     const goodLogin = await fetch(`${baseUrl}/api/admin/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ passcode: '14692202Liu@1' }),
+      body: JSON.stringify({ passcode }),
     });
     assert.equal(goodLogin.status, 200);
     const setCookie = goodLogin.headers.get('set-cookie');

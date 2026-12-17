@@ -234,11 +234,11 @@ export default function CustomerBooking() {
     }
     setLookupLoading(true);
     try {
-      const params = new URLSearchParams({
-        code: lookupCode.trim(),
-        phone: lookupPhone.trim(),
+      const res = await fetch('/api/orders/lookup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: lookupCode.trim(), phone: lookupPhone.trim() }),
       });
-      const res = await fetch(`/api/orders/lookup?${params.toString()}`);
       const data = await res.json();
       if (!res.ok) {
         setLookupError(data.error || '找不到符合的訂單，請核對訂單編號及 8 位電話號碼。');
