@@ -59,43 +59,6 @@ export function createDatabase(dbPath) {
     db.exec('ALTER TABLE orders ADD COLUMN xo_qty INTEGER NOT NULL DEFAULT 0');
   }
 
-  function mapOrderRow(row) {
-    if (!row) return null;
-    return {
-      id: row.id,
-      orderCode: row.order_code,
-      customerName: row.customer_name,
-      phone: row.phone,
-      contactMethod: row.contact_method,
-      largeQty: row.large_qty,
-      smallQty: row.small_qty,
-      xoQty: row.xo_qty,
-      xoSubtotal: calculateOrderPricing({ xoQty: row.xo_qty }).xoSubtotal,
-      totalQty: row.total_qty,
-      largeSubtotal: row.large_subtotal,
-      smallSubtotal: row.small_subtotal,
-      deliveryFee: row.delivery_fee,
-      totalAmount: row.total_amount,
-      pickupDate: row.pickup_date,
-      timeSlot: row.time_slot,
-      deliveryZone: row.delivery_zone,
-      mtrLine: row.mtr_line,
-      station: row.station,
-      notes: row.notes,
-      sellerNotes: row.seller_notes,
-      status: row.status,
-      createdAt: row.created_at,
-      updatedAt: row.updated_at,
-      ...computeDeposit(row.total_qty, row.total_amount),
-    };
-  }
-
-  function generateOrderCode(pickupDate) {
-    const mmdd = (pickupDate || '').replace(/-/g, '').slice(4, 8) || '0000';
-    const suffix = crypto.randomBytes(2).toString('hex').toUpperCase();
-    return `LB-${mmdd}-${suffix}`;
-  }
-
   function createOrder(data, initialStatus = 'Not read', sellerNotes = '') {
     const now = new Date().toISOString();
     const status = ORDER_STATUSES.includes(initialStatus) ? initialStatus : 'Not read';
@@ -248,33 +211,7 @@ export function createDatabase(dbPath) {
     const existing = getOrderById(id);
     if (!existing) return null;
 
-    const nextStatus =
-      updates.status !== undefined && ORDER_STATUSES.includes(updates.status)
-        ? updates.status
-        : existing.status;
-    const nextSellerNotes =
-      updates.sellerNotes !== undefined
-        ? String(updates.sellerNotes).slice(0, 500)
-        : existing.sellerNotes;
-    const nextNotes =
-      updates.notes !== undefined ? String(updates.notes).slice(0, 500) : existing.notes;
-    const nextPickupDate = updates.pickupDate || existing.pickupDate;
-    const nextTimeSlot = updates.timeSlot || existing.timeSlot;
-    const nextDeliveryZone = updates.deliveryZone || existing.deliveryZone;
-    const nextMtrLine = updates.mtrLine !== undefined ? updates.mtrLine : existing.mtrLine;
-    const nextStation = updates.station !== undefined ? updates.station : existing.station;
-    const nextLargeQty =
-      updates.largeQty !== undefined ? Number.parseInt(updates.largeQty, 10) : existing.largeQty;
-    const nextSmallQty =
-      updates.smallQty !== undefined ? Number.parseInt(updates.smallQty, 10) : existing.smallQty;
-
-    const pricing = calculateOrderPricing({
-      largeQty: nextLargeQty,
-      smallQty: nextSmallQty,
-      xoQty: updates.xoQty ?? existing.xoQty,
-      deliveryZone: nextDeliveryZone,
-    });
-
+    const pricing = getOrderChanges(existing, updates);
     const now = new Date().toISOString();
 
     db.prepare(`
@@ -298,14 +235,14 @@ export function createDatabase(dbPath) {
         updated_at = ?
       WHERE id = ?
     `).run(
-      nextStatus,
-      nextSellerNotes,
-      nextNotes,
-      nextPickupDate,
-      nextTimeSlot,
-      nextDeliveryZone,
-      nextMtrLine,
-      nextStation,
+      pricing.status,
+      pricing.sellerNotes,
+      pricing.notes,
+      pricing.pickupDate,
+      pricing.timeSlot,
+      pricing.deliveryZone,
+      pricing.mtrLine,
+      pricing.station,
       pricing.largeQty,
       pricing.smallQty,
       pricing.xoQty,
@@ -343,85 +280,7 @@ export function createDatabase(dbPath) {
 
   function getDashboardStats() {
     const allRows = db.prepare('SELECT * FROM orders ORDER BY pickup_date ASC, time_slot ASC').all();
-    const statusCounts = {};
-    for (const s of ORDER_STATUSES) statusCounts[s] = 0;
-
-    const finished = { count: 0, largeQty: 0, smallQty: 0, totalQty: 0, totalEarned: 0 };
-    const pending = { count: 0, largeQty: 0, smallQty: 0, totalQty: 0, totalPending: 0 };
-    const notRead = { count: 0, largeQty: 0, smallQty: 0, totalQty: 0, totalPotential: 0 };
-    const confirmedAndFinished = { count: 0, largeQty: 0, smallQty: 0, totalQty: 0, totalAmount: 0 };
-    const dailyPrepMap = new Map();
-
-    for (const row of allRows) {
-      statusCounts[row.status] = (statusCounts[row.status] || 0) + 1;
-
-      if (row.status === 'Finished') {
-        finished.count += 1;
-        finished.largeQty += row.large_qty;
-        finished.smallQty += row.small_qty;
-        finished.totalQty += row.total_qty;
-        finished.totalEarned += row.total_amount;
-      } else if (row.status === 'making in progress' || row.status === 'to be delivered') {
-        pending.count += 1;
-        pending.largeQty += row.large_qty;
-        pending.smallQty += row.small_qty;
-        pending.totalQty += row.total_qty;
-        pending.totalPending += row.total_amount;
-      } else if (row.status === 'Not read') {
-        notRead.count += 1;
-        notRead.largeQty += row.large_qty;
-        notRead.smallQty += row.small_qty;
-        notRead.totalQty += row.total_qty;
-        notRead.totalPotential += row.total_amount;
-      }
-
-      if (
-        row.status === 'making in progress' ||
-        row.status === 'to be delivered' ||
-        row.status === 'Finished'
-      ) {
-        confirmedAndFinished.count += 1;
-        confirmedAndFinished.largeQty += row.large_qty;
-        confirmedAndFinished.smallQty += row.small_qty;
-        confirmedAndFinished.totalQty += row.total_qty;
-        confirmedAndFinished.totalAmount += row.total_amount;
-      }
-
-      if (row.status !== 'rejected' && row.status !== 'Finished') {
-        if (!dailyPrepMap.has(row.pickup_date)) {
-          dailyPrepMap.set(row.pickup_date, {
-            pickupDate: row.pickup_date,
-            orderCount: 0,
-            largeQty: 0,
-            smallQty: 0,
-            totalQty: 0,
-            notReadCount: 0,
-            makingCount: 0,
-            deliverCount: 0,
-            stations: {},
-          });
-        }
-        const day = dailyPrepMap.get(row.pickup_date);
-        day.orderCount += 1;
-        day.largeQty += row.large_qty;
-        day.smallQty += row.small_qty;
-        day.totalQty += row.total_qty;
-        if (row.status === 'Not read') day.notReadCount += 1;
-        if (row.status === 'making in progress') day.makingCount += 1;
-        if (row.status === 'to be delivered') day.deliverCount += 1;
-        day.stations[row.station] = (day.stations[row.station] || 0) + 1;
-      }
-    }
-
-    return {
-      totalOrders: allRows.length,
-      statusCounts,
-      finished,
-      pending,
-      notRead,
-      confirmedAndFinished,
-      dailyPrep: Array.from(dailyPrepMap.values()),
-    };
+    return dashboardStats(allRows);
   }
 
   function createSession() {
@@ -465,5 +324,165 @@ export function createDatabase(dbPath) {
     createSession,
     validateSession,
     deleteSession,
+  };
+}
+
+export function mapOrderRow(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    orderCode: row.order_code,
+    customerName: row.customer_name,
+    phone: row.phone,
+    contactMethod: row.contact_method,
+    largeQty: row.large_qty,
+    smallQty: row.small_qty,
+    xoQty: row.xo_qty,
+    xoSubtotal: calculateOrderPricing({ xoQty: row.xo_qty }).xoSubtotal,
+    totalQty: row.total_qty,
+    largeSubtotal: row.large_subtotal,
+    smallSubtotal: row.small_subtotal,
+    deliveryFee: row.delivery_fee,
+    totalAmount: row.total_amount,
+    pickupDate: row.pickup_date,
+    timeSlot: row.time_slot,
+    deliveryZone: row.delivery_zone,
+    mtrLine: row.mtr_line,
+    station: row.station,
+    notes: row.notes,
+    sellerNotes: row.seller_notes,
+    status: row.status,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    ...computeDeposit(row.total_qty, row.total_amount),
+  };
+}
+
+export function generateOrderCode(pickupDate) {
+  const mmdd = (pickupDate || '').replace(/-/g, '').slice(4, 8) || '0000';
+  const suffix = crypto.randomBytes(2).toString('hex').toUpperCase();
+  return `LB-${mmdd}-${suffix}`;
+}
+
+export function dashboardStats(allRows) {
+  const statusCounts = {};
+  for (const s of ORDER_STATUSES) statusCounts[s] = 0;
+
+  const finished = { count: 0, largeQty: 0, smallQty: 0, totalQty: 0, totalEarned: 0 };
+  const pending = { count: 0, largeQty: 0, smallQty: 0, totalQty: 0, totalPending: 0 };
+  const notRead = { count: 0, largeQty: 0, smallQty: 0, totalQty: 0, totalPotential: 0 };
+  const confirmedAndFinished = { count: 0, largeQty: 0, smallQty: 0, totalQty: 0, totalAmount: 0 };
+  const dailyPrepMap = new Map();
+
+  for (const row of allRows) {
+    statusCounts[row.status] = (statusCounts[row.status] || 0) + 1;
+
+    if (row.status === 'Finished') {
+      finished.count += 1;
+      finished.largeQty += row.large_qty;
+      finished.smallQty += row.small_qty;
+      finished.totalQty += row.total_qty;
+      finished.totalEarned += row.total_amount;
+    } else if (row.status === 'making in progress' || row.status === 'to be delivered') {
+      pending.count += 1;
+      pending.largeQty += row.large_qty;
+      pending.smallQty += row.small_qty;
+      pending.totalQty += row.total_qty;
+      pending.totalPending += row.total_amount;
+    } else if (row.status === 'Not read') {
+      notRead.count += 1;
+      notRead.largeQty += row.large_qty;
+      notRead.smallQty += row.small_qty;
+      notRead.totalQty += row.total_qty;
+      notRead.totalPotential += row.total_amount;
+    }
+
+    if (
+      row.status === 'making in progress' ||
+      row.status === 'to be delivered' ||
+      row.status === 'Finished'
+    ) {
+      confirmedAndFinished.count += 1;
+      confirmedAndFinished.largeQty += row.large_qty;
+      confirmedAndFinished.smallQty += row.small_qty;
+      confirmedAndFinished.totalQty += row.total_qty;
+      confirmedAndFinished.totalAmount += row.total_amount;
+    }
+
+    if (row.status !== 'rejected' && row.status !== 'Finished') {
+      if (!dailyPrepMap.has(row.pickup_date)) {
+        dailyPrepMap.set(row.pickup_date, {
+          pickupDate: row.pickup_date,
+          orderCount: 0,
+          largeQty: 0,
+          smallQty: 0,
+          totalQty: 0,
+          notReadCount: 0,
+          makingCount: 0,
+          deliverCount: 0,
+          stations: {},
+        });
+      }
+      const day = dailyPrepMap.get(row.pickup_date);
+      day.orderCount += 1;
+      day.largeQty += row.large_qty;
+      day.smallQty += row.small_qty;
+      day.totalQty += row.total_qty;
+      if (row.status === 'Not read') day.notReadCount += 1;
+      if (row.status === 'making in progress') day.makingCount += 1;
+      if (row.status === 'to be delivered') day.deliverCount += 1;
+      day.stations[row.station] = (day.stations[row.station] || 0) + 1;
+    }
+  }
+
+  return {
+    totalOrders: allRows.length,
+    statusCounts,
+    finished,
+    pending,
+    notRead,
+    confirmedAndFinished,
+    dailyPrep: Array.from(dailyPrepMap.values()),
+  };
+}
+
+export function getOrderChanges(existing, updates) {
+  const nextStatus =
+    updates.status !== undefined && ORDER_STATUSES.includes(updates.status)
+      ? updates.status
+      : existing.status;
+  const nextSellerNotes =
+    updates.sellerNotes !== undefined
+      ? String(updates.sellerNotes).slice(0, 500)
+      : existing.sellerNotes;
+  const nextNotes =
+    updates.notes !== undefined ? String(updates.notes).slice(0, 500) : existing.notes;
+  const nextPickupDate = updates.pickupDate || existing.pickupDate;
+  const nextTimeSlot = updates.timeSlot || existing.timeSlot;
+  const nextDeliveryZone = updates.deliveryZone || existing.deliveryZone;
+  const nextMtrLine = updates.mtrLine !== undefined ? updates.mtrLine : existing.mtrLine;
+  const nextStation = updates.station !== undefined ? updates.station : existing.station;
+  const nextLargeQty =
+    updates.largeQty !== undefined ? Number.parseInt(updates.largeQty, 10) : existing.largeQty;
+  const nextSmallQty =
+    updates.smallQty !== undefined ? Number.parseInt(updates.smallQty, 10) : existing.smallQty;
+
+  const pricing = calculateOrderPricing({
+    largeQty: nextLargeQty,
+    smallQty: nextSmallQty,
+    xoQty: updates.xoQty ?? existing.xoQty,
+    deliveryZone: nextDeliveryZone,
+  });
+
+  return {
+    status: nextStatus,
+    sellerNotes: nextSellerNotes,
+    notes: nextNotes,
+    pickupDate: nextPickupDate,
+    timeSlot: nextTimeSlot,
+    deliveryZone: nextDeliveryZone,
+    mtrLine: nextMtrLine,
+    station: nextStation,
+    ...pricing,
   };
 }
