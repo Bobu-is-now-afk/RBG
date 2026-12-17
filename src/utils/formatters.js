@@ -109,16 +109,16 @@ export function buildOrderSummaryText(order) {
   if (order.smallQty > 0) {
     lines.push(`  ・小底（1.4斤）：${order.smallQty} 底（${formatHKD(order.smallSubtotal)}）`);
   }
-  lines.push(`交收日期：${formatPickupDate(order.pickupDate)}`);
-  lines.push(`交收時段：${order.timeSlot}`);
+  lines.push(`買賣日期：${formatPickupDate(order.pickupDate)}`);
+  lines.push(`買賣時間：${order.timeSlot}`);
   lines.push(
-    `面交地點：${order.mtrLine ? `${order.mtrLine} ` : ''}${order.station}站（${
+    `買賣地點：${order.mtrLine ? `${order.mtrLine} ` : ''}${order.station}站（${
       order.deliveryFee > 0 ? `+${formatHKD(order.deliveryFee)}` : '站內交收免費'
     }）`
   );
   if (order.requiresDeposit) {
     lines.push(`訂金（25%）：${formatHKD(order.depositAmount)}（WhatsApp 確認時收取）`);
-    lines.push(`面交時尾數：${formatHKD(order.balanceOnPickup)}`);
+    lines.push(`交收時尾數：${formatHKD(order.balanceOnPickup)}`);
   }
   lines.push(`訂單總額：${formatHKD(order.totalAmount)}`);
   if (order.notes) {
@@ -134,9 +134,9 @@ export function buildSellerWhatsAppUrl(order) {
       order.largeQty > 0 && order.smallQty > 0 ? '、' : ''
     }${order.smallQty > 0 ? `小底(1.4斤) x${order.smallQty}` : ''}${order.xoQty > 0 ? ` XO醬 x${order.xoQty}` : ''}`,
     `交收安排：${formatPickupDate(order.pickupDate)} ${order.timeSlot}`,
-    `面交地點：港鐵${order.mtrLine ? `${order.mtrLine}` : ''}${order.station}站`,
+    `買賣地點：港鐵${order.mtrLine ? `${order.mtrLine}` : ''}${order.station}站`,
     ...(order.requiresDeposit
-      ? [`訂金（25%）：${formatHKD(order.depositAmount)}，確認訂單時會提供付款方法；面交時尾數 ${formatHKD(order.balanceOnPickup)}`]
+      ? [`訂金（25%）：${formatHKD(order.depositAmount)}，確認訂單時會提供付款方法；交收時尾數 ${formatHKD(order.balanceOnPickup)}`]
       : []),
     `訂單總額：${formatHKD(order.totalAmount)}`,
     `請問以上資料正確嗎？回覆確認後訂單才正式生效，謝謝！`,
@@ -155,11 +155,11 @@ export function exportOrdersToCsv(orders) {
     '小底(1.4斤)數量',
     'XO醬罐數',
     '總件數',
-    '交收日期',
-    '交收時段',
-    '面交分類',
+    '買賣日期',
+    '買賣時間',
+    '交收分類',
     '港鐵路綫',
-    '面交車站',
+    '交收車站',
     '附加費(HKD)',
     '總金額(HKD)',
     '顧客備註',

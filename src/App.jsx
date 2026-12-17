@@ -17,7 +17,7 @@ export default function App() {
     document.title =
       mode === 'cms'
         ? '賣家訂單管理後台 (CMS)｜手工蘿蔔糕'
-        : '手工蘿蔔糕｜新春港鐵站面交預約系統';
+        : '手工蘿蔔糕｜新春港鐵站交收預約系統';
   }, [mode]);
 
   useEffect(() => {
@@ -63,7 +63,7 @@ export default function App() {
               本地手工蘿蔔糕
             </span>
             <span className="hidden truncate text-xs tracking-wider text-[var(--color-text-secondary)] sm:inline">
-              港鐵站面交預約・1月23日 – 2月5日
+              港鐵站交收預約・1月23日 – 2月5日
             </span>
           </button>
 
@@ -103,7 +103,7 @@ export default function App() {
       <footer className="border-t border-[var(--color-rule-subtle)] bg-[var(--color-bg-canvas)]">
         <div className="mx-auto flex max-w-[1400px] flex-col justify-between gap-2 px-5 py-6 text-xs text-[var(--color-text-secondary)] sm:flex-row sm:px-8">
           <span>本地手工蘿蔔糕小店・純手工足料製作</span>
-          <span>港鐵站面交</span>
+          <span>港鐵站交收</span>
         </div>
         {mode === 'customer' && <button className="block mx-auto pb-5 text-sm underline" onClick={() => switchMode('cms')}>賣家登入</button>}
       </footer>

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDatabase } from '../server/db.js';
 import { createApp } from '../server/index.js';
-import { calculateOrderPricing, validateOrderInput } from '../shared/constants.js';
+import { calculateOrderPricing, validateOrderInput, updateBookingQty, MTR_LINES, HK_ISLAND_LINES } from '../shared/constants.js';
 
 test('pricing, deposit tiers, and HK Island line/station validation', () => {
   // Free meetup for HK Island stations, any quantity
@@ -78,7 +78,7 @@ test('pricing, deposit tiers, and HK Island line/station validation', () => {
   assert.equal(mismatch.isValid, false);
   assert.ok(mismatch.errors.station);
 
-  // Non-HK-Island stations and lines rejected (只限港島區)
+  // A client cannot waive the fee by forging the zone
   const nonIsland = validateOrderInput({
     customerName: '王先生',
     phone: '51234567',
@@ -90,8 +90,8 @@ test('pricing, deposit tiers, and HK Island line/station validation', () => {
     mtrLine: '觀塘綫',
     station: '旺角',
   });
-  assert.equal(nonIsland.isValid, false);
-  assert.ok(nonIsland.errors.station);
+  assert.equal(nonIsland.isValid, true);
+  assert.equal(nonIsland.sanitized.deliveryFee, 50);
 
   // Phone is mandatory
   const noPhone = validateOrderInput({
@@ -294,4 +294,33 @@ test('XO meetup requires eight jars and applies one HK$50 fee per order', () => 
     store.db.close();
   }
   assert.equal(calculateOrderPricing({ xoQty: 8, deliveryZone: 'hk_island' }).totalAmount, 640);
+});
+
+test('station eligibility, fee and quantity changes across all MTR lines', () => {
+  const form = {
+    customerName: 'Test', phone: '91234567', pickupDate: '2027-01-23',
+    timeSlot: '10:00 - 13:00 (上午)', largeQty: 3, smallQty: 3, xoQty: 0,
+    mtrLine: '東鐵綫', station: '紅磡', deliveryZone: 'outside_island',
+  };
+  assert.equal(Object.keys(MTR_LINES).length, 10);
+  assert.equal(new Set(Object.values(MTR_LINES).flat()).size, 98);
+  for (const [mtrLine, stations] of Object.entries(MTR_LINES)) {
+    for (const station of stations) {
+      const island = HK_ISLAND_LINES[mtrLine]?.includes(station) ?? false;
+      const input = { ...form, mtrLine, station };
+      const result = validateOrderInput(input);
+      assert.ok(result.isValid);
+      assert.equal(result.sanitized.deliveryFee, island ? 0 : 50);
+      assert.equal(validateOrderInput({ ...input, smallQty: 2, xoQty: 7 }).isValid, island);
+    }
+  }
+  assert.ok(validateOrderInput({ ...form, station: '會展' }).isValid);
+  assert.ok(validateOrderInput({ ...form, station: '旺角' }).errors.station);
+  assert.ok(validateOrderInput({ ...form, mtrLine: 'constructor' }).errors.station);
+  const reduced = updateBookingQty(form, 'largeQty', 2);
+  assert.equal(reduced.station, '');
+  assert.equal(reduced.deliveryZone, 'hk_island');
+  assert.equal(calculateOrderPricing(reduced).deliveryFee, 0);
+  assert.equal(updateBookingQty({ ...form, xoQty: 8 }, 'largeQty', 2).station, '紅磡');
+  assert.equal(updateBookingQty(form, 'xoQty', 0).station, '紅磡');
 });

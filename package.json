@@ -5,7 +5,7 @@
   "engines": {
     "node": "22.x"
   },
-  "description": "香港本地手工蘿蔔糕面交預約系統及賣家管理後台 (CMS)",
+  "description": "香港本地手工蘿蔔糕交收預約系統及賣家管理後台 (CMS)",
   "scripts": {
     "dev:server": "node --watch server/index.js",
     "dev:client": "vite",

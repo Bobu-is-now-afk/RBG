@@ -1,8 +1,9 @@
+import StationPicker from './StationPicker.jsx';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CONTACT_METHODS,
   DELIVERY_ZONES,
-  HK_ISLAND_LINES,
+  updateBookingQty,
   ORDER_STATUSES,
   PICKUP_DATES,
   PICKUP_TIME_SLOTS,
@@ -652,7 +653,7 @@ export default function CmsDashboard() {
                   htmlFor="filter-date-from"
                   className="block text-[11px] font-medium text-[var(--color-text-secondary)]"
                 >
-                  交收日期由
+                  買賣日期由
                 </label>
                 <select
                   id="filter-date-from"
@@ -674,7 +675,7 @@ export default function CmsDashboard() {
                   htmlFor="filter-date-to"
                   className="block text-[11px] font-medium text-[var(--color-text-secondary)]"
                 >
-                  交收日期至
+                  買賣日期至
                 </label>
                 <select
                   id="filter-date-to"
@@ -696,7 +697,7 @@ export default function CmsDashboard() {
                   htmlFor="filter-zone"
                   className="block text-[11px] font-medium text-[var(--color-text-secondary)]"
                 >
-                  面交地區
+                  買賣地區
                 </label>
                 <select
                   id="filter-zone"
@@ -874,9 +875,9 @@ export default function CmsDashboard() {
                       <th className="whitespace-nowrap px-3 py-3 text-right">大(2.8斤)</th>
                       <th className="whitespace-nowrap px-3 py-3 text-right">小(1.4斤)</th>
                       <th className="whitespace-nowrap px-3 py-3 text-right">總件數</th>
-                      <th className="whitespace-nowrap px-3 py-3">交收日期</th>
-                      <th className="whitespace-nowrap px-3 py-3">交收時段</th>
-                      <th className="whitespace-nowrap px-3 py-3">面交分類</th>
+                      <th className="whitespace-nowrap px-3 py-3">買賣日期</th>
+                      <th className="whitespace-nowrap px-3 py-3">買賣時間</th>
+                      <th className="whitespace-nowrap px-3 py-3">交收分類</th>
                       <th className="whitespace-nowrap px-3 py-3">港鐵站</th>
                       <th className="whitespace-nowrap px-3 py-3 text-right">附加費</th>
                       <th className="whitespace-nowrap px-3 py-3 text-right">總金額</th>
@@ -1031,7 +1032,7 @@ export default function CmsDashboard() {
               每日備貨及交收排期表（未讀＋製作中＋待交收）
             </h2>
             <span className="text-xs text-[var(--color-text-secondary)]">
-              點擊交收日期即可跳轉篩選該日訂單明細
+              點擊買賣日期即可跳轉篩選該日訂單明細
             </span>
           </div>
 
@@ -1045,13 +1046,13 @@ export default function CmsDashboard() {
                 <table className="w-full min-w-[780px] border-collapse text-left text-xs">
                   <thead>
                     <tr className="border-b border-[var(--color-border-strong)] bg-[var(--color-bg-canvas)] text-[11px] font-medium text-[var(--color-text-secondary)]">
-                      <th className="px-4 py-3">交收日期</th>
+                      <th className="px-4 py-3">買賣日期</th>
                       <th className="px-4 py-3 text-right">訂單數</th>
                       <th className="px-4 py-3 text-right">大底 (2.8斤)</th>
                       <th className="px-4 py-3 text-right">小底 (1.4斤)</th>
                       <th className="px-4 py-3 text-right">合計底數</th>
                       <th className="px-4 py-3">狀態分佈</th>
-                      <th className="px-4 py-3">港鐵面交站點</th>
+                      <th className="px-4 py-3">買賣地點</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--color-rule-subtle)] tabular-nums">
@@ -1140,7 +1141,7 @@ export default function CmsDashboard() {
                   id="drawer-order-title"
                   className="font-serif-tc mt-1 text-2xl font-bold text-[var(--color-text-primary)]"
                 >
-                  {activeOrder.customerName} 面交訂單明細
+                  {activeOrder.customerName} 交收訂單明細
                 </h2>
               </div>
               <button
@@ -1224,13 +1225,13 @@ export default function CmsDashboard() {
               {!editMode ? (
                 <dl className="divide-y divide-[var(--color-rule-subtle)] text-xs">
                   <div className="flex justify-between gap-4 py-2.5">
-                    <dt className="shrink-0 text-[var(--color-text-secondary)]">交收日期與時段</dt>
+                    <dt className="shrink-0 text-[var(--color-text-secondary)]">買賣日期與時段</dt>
                     <dd className="text-right font-bold text-[var(--color-text-primary)]">
                       {formatPickupDate(activeOrder.pickupDate)}・{activeOrder.timeSlot}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-4 py-2.5">
-                    <dt className="shrink-0 text-[var(--color-text-secondary)]">面交地點</dt>
+                    <dt className="shrink-0 text-[var(--color-text-secondary)]">買賣地點</dt>
                     <dd className="text-right font-bold text-[var(--color-text-primary)]">
                       {getZoneShortLabel(activeOrder.deliveryZone)} — {activeOrder.mtrLine}{' '}
                       {activeOrder.station}站
@@ -1250,7 +1251,7 @@ export default function CmsDashboard() {
                   </div>
                   <div className="flex justify-between"><dt>XO醬</dt><dd>{activeOrder.xoQty} 罐（{formatHKD(activeOrder.xoSubtotal)}）</dd></div>
                   <div className="flex justify-between gap-4 py-2.5 tabular-nums">
-                    <dt className="text-[var(--color-text-secondary)]">面交附加費</dt>
+                    <dt className="text-[var(--color-text-secondary)]">交收附加費</dt>
                     <dd className="font-medium text-[var(--color-text-primary)]">
                       {activeOrder.deliveryFee > 0
                         ? `+${formatHKD(activeOrder.deliveryFee)}`
@@ -1261,13 +1262,13 @@ export default function CmsDashboard() {
                     <dt className="text-[var(--color-text-secondary)]">訂金（25%）</dt>
                     <dd className="font-medium text-[var(--color-text-primary)]">
                       {activeOrder.requiresDeposit
-                        ? `${formatHKD(activeOrder.depositAmount)}（面交尾數 ${formatHKD(activeOrder.balanceOnPickup)}）`
+                        ? `${formatHKD(activeOrder.depositAmount)}（交收尾數 ${formatHKD(activeOrder.balanceOnPickup)}）`
                         : '免訂金（7 件或以下）'}
                     </dd>
                   </div>
                   <div className="flex items-baseline justify-between gap-4 py-3">
                     <dt className="font-bold text-[var(--color-text-primary)]">
-                      應收總金額（面交付款）
+                      應收總金額（交收付款）
                     </dt>
                     <dd className="font-serif-tc text-lg font-bold tabular-nums text-[var(--color-accent-text)]">
                       {formatHKD(activeOrder.totalAmount)}
@@ -1293,15 +1294,12 @@ export default function CmsDashboard() {
                         min="0"
                         value={editDraft.largeQty}
                         onChange={(e) =>
-                          setEditDraft((d) => ({
-                            ...d,
-                            largeQty: Math.max(0, Number.parseInt(e.target.value, 10) || 0),
-                          }))
+                          setEditDraft((d) => updateBookingQty(d, 'largeQty', Math.max(0, Number.parseInt(e.target.value, 10) || 0)))
                         }
                         className="mt-1 min-h-[38px] w-full border border-[var(--color-border-control)] bg-[var(--color-bg-surface)] px-2.5 py-1.5 text-base sm:text-xs"
                       />
                     </div>
-                    <label className="block">XO醬（HK$80／罐）<input className="block w-full border p-2" type="number" min="0" max="500" value={editDraft.xoQty} onChange={(e) => setEditDraft((prev) => ({ ...prev, xoQty: Number(e.target.value) }))} /></label>
+                    <label className="block">XO醬（HK$80／罐）<input className="block w-full border p-2" type="number" min="0" max="500" value={editDraft.xoQty} onChange={(e) => setEditDraft((prev) => updateBookingQty(prev, 'xoQty', Number(e.target.value)))} /></label>
                 <div>
                       <label htmlFor="edit-small-qty" className="block text-[var(--color-text-secondary)]">
                         小底數量
@@ -1312,17 +1310,14 @@ export default function CmsDashboard() {
                         min="0"
                         value={editDraft.smallQty}
                         onChange={(e) =>
-                          setEditDraft((d) => ({
-                            ...d,
-                            smallQty: Math.max(0, Number.parseInt(e.target.value, 10) || 0),
-                          }))
+                          setEditDraft((d) => updateBookingQty(d, 'smallQty', Math.max(0, Number.parseInt(e.target.value, 10) || 0)))
                         }
                         className="mt-1 min-h-[38px] w-full border border-[var(--color-border-control)] bg-[var(--color-bg-surface)] px-2.5 py-1.5 text-base sm:text-xs"
                       />
                     </div>
                     <div>
                       <label htmlFor="edit-pickup-date" className="block text-[var(--color-text-secondary)]">
-                        交收日期
+                        買賣日期
                       </label>
                       <select
                         id="edit-pickup-date"
@@ -1341,7 +1336,7 @@ export default function CmsDashboard() {
                     </div>
                     <div>
                       <label htmlFor="edit-time-slot" className="block text-[var(--color-text-secondary)]">
-                        交收時段
+                        買賣時間
                       </label>
                       <select
                         id="edit-time-slot"
@@ -1359,80 +1354,7 @@ export default function CmsDashboard() {
                       </select>
                     </div>
                   </div>
-                  <label className="block">交收範圍
-                    <select className="ml-2 border p-2" value={editDraft.deliveryZone} onChange={(e) => {
-                      const deliveryZone = e.target.value;
-                      setEditDraft((prev) => ({ ...prev, deliveryZone, mtrLine: deliveryZone === 'hk_island' ? '港島綫' : '', station: deliveryZone === 'hk_island' ? '西灣河' : '' }));
-                    }}>
-                      <option value="hk_island">港島區（免費）</option>
-                      <option value="outside_island" disabled={editDraft.xoQty < 8}>港島綫以外（每單 HK$50）</option>
-                    </select>
-                  </label>
-                  {editDraft.deliveryZone === 'outside_island' ? (
-                    <div className="grid grid-cols-2 gap-2">
-                      <label>港鐵路綫<input className="block w-full border p-2" maxLength={30} value={editDraft.mtrLine} onChange={(e) => setEditDraft((prev) => ({ ...prev, mtrLine: e.target.value }))} /></label>
-                      <label>港鐵站<input className="block w-full border p-2" maxLength={30} value={editDraft.station} onChange={(e) => setEditDraft((prev) => ({ ...prev, station: e.target.value }))} /></label>
-                    </div>
-                  ) : (
-                  <div>
-                    <label htmlFor="edit-mtr-line" className="block text-[var(--color-text-secondary)]">
-                      面交路綫及車站（只限港島區・免費）
-                    </label>
-                    <div className="mt-1 grid grid-cols-2 gap-2">
-                      <select
-                        id="edit-mtr-line"
-                        aria-label="港鐵路綫"
-                        value={
-                          HK_ISLAND_LINES[editDraft.mtrLine] ? editDraft.mtrLine : '港島綫'
-                        }
-                        onChange={(e) => {
-                          const line = e.target.value;
-                          setEditDraft((d) => ({
-                            ...d,
-                            deliveryZone: 'hk_island',
-                            mtrLine: line,
-                            station: HK_ISLAND_LINES[line][0],
-                          }));
-                        }}
-                        className="min-h-[38px] border border-[var(--color-border-control)] bg-[var(--color-bg-surface)] px-2 py-1.5 text-base sm:text-xs"
-                      >
-                        {Object.keys(HK_ISLAND_LINES).map((line) => (
-                          <option key={line} value={line}>
-                            {line}
-                          </option>
-                        ))}
-                      </select>
-                      <select
-                        aria-label="港鐵站"
-                        value={editDraft.station}
-                        onChange={(e) =>
-                          setEditDraft((d) => ({
-                            ...d,
-                            deliveryZone: 'hk_island',
-                            station: e.target.value,
-                          }))
-                        }
-                        className="min-h-[38px] border border-[var(--color-border-control)] bg-[var(--color-bg-surface)] px-2 py-1.5 text-base sm:text-xs"
-                      >
-                        {(HK_ISLAND_LINES[editDraft.mtrLine] || HK_ISLAND_LINES['港島綫']).map(
-                          (s) => (
-                            <option key={s} value={s}>
-                              {s}站
-                            </option>
-                          )
-                        )}
-                        {editDraft.station &&
-                          !(HK_ISLAND_LINES[editDraft.mtrLine] || []).includes(
-                            editDraft.station
-                          ) && (
-                            <option value={editDraft.station}>
-                              {editDraft.station}站（現有紀錄）
-                            </option>
-                          )}
-                      </select>
-                    </div>
-                  </div>
-                  )}
+                  <StationPicker form={editDraft} onChange={patch => setEditDraft(prev => ({ ...prev, ...patch }))} />
                   <div className="flex justify-end gap-2 pt-2">
                     <button
                       type="button"
@@ -1625,15 +1547,12 @@ export default function CmsDashboard() {
                     min="0"
                     value={newOrderForm.largeQty}
                     onChange={(e) =>
-                      setNewOrderForm((f) => ({
-                        ...f,
-                        largeQty: Math.max(0, Number.parseInt(e.target.value, 10) || 0),
-                      }))
+                      setNewOrderForm((f) => updateBookingQty(f, 'largeQty', Math.max(0, Number.parseInt(e.target.value, 10) || 0)))
                     }
                     className="mt-1 min-h-[38px] w-full border border-[var(--color-border-control)] bg-[var(--color-bg-surface)] px-3 py-2 text-base sm:text-xs"
                   />
                 </div>
-                <label className="block">XO醬（HK$80／罐）<input className="block w-full border p-2" type="number" min="0" max="500" value={newOrderForm.xoQty} onChange={(e) => setNewOrderForm((prev) => ({ ...prev, xoQty: Number(e.target.value) }))} /></label>
+                <label className="block">XO醬（HK$80／罐）<input className="block w-full border p-2" type="number" min="0" max="500" value={newOrderForm.xoQty} onChange={(e) => setNewOrderForm((prev) => updateBookingQty(prev, 'xoQty', Number(e.target.value)))} /></label>
                 <div>
                   <label htmlFor="new-small" className="block text-[var(--color-text-secondary)]">
                     小底 (1.4斤｜HK$70)
@@ -1644,17 +1563,14 @@ export default function CmsDashboard() {
                     min="0"
                     value={newOrderForm.smallQty}
                     onChange={(e) =>
-                      setNewOrderForm((f) => ({
-                        ...f,
-                        smallQty: Math.max(0, Number.parseInt(e.target.value, 10) || 0),
-                      }))
+                      setNewOrderForm((f) => updateBookingQty(f, 'smallQty', Math.max(0, Number.parseInt(e.target.value, 10) || 0)))
                     }
                     className="mt-1 min-h-[38px] w-full border border-[var(--color-border-control)] bg-[var(--color-bg-surface)] px-3 py-2 text-base sm:text-xs"
                   />
                 </div>
                 <div>
                   <label htmlFor="new-date" className="block text-[var(--color-text-secondary)]">
-                    交收日期
+                    買賣日期
                   </label>
                   <select
                     id="new-date"
@@ -1673,7 +1589,7 @@ export default function CmsDashboard() {
                 </div>
                 <div>
                   <label htmlFor="new-slot" className="block text-[var(--color-text-secondary)]">
-                    交收時段
+                    買賣時間
                   </label>
                   <select
                     id="new-slot"
@@ -1690,68 +1606,7 @@ export default function CmsDashboard() {
                 </div>
               </div>
 
-              <label className="block">交收範圍
-                    <select className="ml-2 border p-2" value={newOrderForm.deliveryZone} onChange={(e) => {
-                      const deliveryZone = e.target.value;
-                      setNewOrderForm((prev) => ({ ...prev, deliveryZone, mtrLine: deliveryZone === 'hk_island' ? '港島綫' : '', station: deliveryZone === 'hk_island' ? '西灣河' : '' }));
-                    }}>
-                      <option value="hk_island">港島區（免費）</option>
-                      <option value="outside_island" disabled={newOrderForm.xoQty < 8}>港島綫以外（每單 HK$50）</option>
-                    </select>
-                  </label>
-                  {newOrderForm.deliveryZone === 'outside_island' ? (
-                    <div className="grid grid-cols-2 gap-2">
-                      <label>港鐵路綫<input className="block w-full border p-2" maxLength={30} value={newOrderForm.mtrLine} onChange={(e) => setNewOrderForm((prev) => ({ ...prev, mtrLine: e.target.value }))} /></label>
-                      <label>港鐵站<input className="block w-full border p-2" maxLength={30} value={newOrderForm.station} onChange={(e) => setNewOrderForm((prev) => ({ ...prev, station: e.target.value }))} /></label>
-                    </div>
-                  ) : (
-                  <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="new-mtr-line" className="block text-[var(--color-text-secondary)]">
-                    面交路綫（港島區・免費）
-                  </label>
-                  <select
-                    id="new-mtr-line"
-                    value={newOrderForm.mtrLine}
-                    onChange={(e) => {
-                      const line = e.target.value;
-                      setNewOrderForm((f) => ({
-                        ...f,
-                        deliveryZone: 'hk_island',
-                        mtrLine: line,
-                        station: HK_ISLAND_LINES[line][0],
-                      }));
-                    }}
-                    className="mt-1 min-h-[38px] w-full border border-[var(--color-border-control)] bg-[var(--color-bg-surface)] px-2.5 py-2 text-base sm:text-xs"
-                  >
-                    {Object.keys(HK_ISLAND_LINES).map((line) => (
-                      <option key={line} value={line}>
-                        {line}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label htmlFor="new-station" className="block text-[var(--color-text-secondary)]">
-                    港鐵站
-                  </label>
-                  <select
-                    id="new-station"
-                    value={newOrderForm.station}
-                    onChange={(e) =>
-                      setNewOrderForm((f) => ({ ...f, station: e.target.value }))
-                    }
-                    className="mt-1 min-h-[38px] w-full border border-[var(--color-border-control)] bg-[var(--color-bg-surface)] px-2 py-2 text-base sm:text-xs"
-                  >
-                    {(HK_ISLAND_LINES[newOrderForm.mtrLine] || []).map((s) => (
-                      <option key={s} value={s}>
-                        {s}站
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-                  )}
+              <StationPicker form={newOrderForm} onChange={patch => setNewOrderForm(prev => ({ ...prev, ...patch }))} />
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
