@@ -47,7 +47,7 @@ export const CONTACT_METHODS = ['WhatsApp', '致電聯絡'];
 export const OUTSIDE_ISLAND_MIN_XO = 8;
 
 export const DELIVERY_ZONES = {
-  outside_island: { label: '港島綫以外', shortLabel: '港島綫以外', fee: 50 },
+  outside_island: { id: 'outside_island', label: '香港島以外', shortLabel: '香港島以外', fee: 50 },
   hk_island: {
     id: 'hk_island',
     label: '港島區港鐵站（站內交收・免費）',
@@ -77,7 +77,35 @@ export const HK_ISLAND_LINES = {
   '南港島綫': ['金鐘', '海洋公園', '黃竹坑', '利東', '海怡半島'],
   '荃灣綫': ['中環', '金鐘'],
   '東涌綫': ['香港'],
+  '東鐵綫': ['金鐘', '會展'],
+  '機場快綫': ['香港'],
 };
+
+export const MTR_LINES = {
+  ...HK_ISLAND_LINES,
+  '將軍澳綫': '北角 鰂魚涌 油塘 調景嶺 將軍澳 坑口 寶琳 康城'.split(' '),
+  '荃灣綫': '中環 金鐘 尖沙咀 佐敦 油麻地 旺角 太子 深水埗 長沙灣 荔枝角 美孚 荔景 葵芳 葵興 大窩口 荃灣'.split(' '),
+  '東涌綫': '香港 九龍 奧運 南昌 荔景 青衣 欣澳 東涌'.split(' '),
+  '東鐵綫': '金鐘 會展 紅磡 旺角東 九龍塘 大圍 沙田 火炭 馬場 大學 大埔墟 太和 粉嶺 上水 羅湖 落馬洲'.split(' '),
+  '機場快綫': '香港 九龍 青衣 機場 博覽館'.split(' '),
+  '觀塘綫': '黃埔 何文田 油麻地 旺角 太子 石硤尾 九龍塘 樂富 黃大仙 鑽石山 彩虹 九龍灣 牛頭角 觀塘 藍田 油塘 調景嶺'.split(' '),
+  '屯馬綫': '屯門 兆康 天水圍 朗屏 元朗 錦上路 荃灣西 美孚 南昌 柯士甸 尖東 紅磡 何文田 土瓜灣 宋皇臺 啟德 鑽石山 顯徑 大圍 車公廟 沙田圍 第一城 石門 大水坑 恆安 馬鞍山 烏溪沙'.split(' '),
+  '迪士尼綫': ['欣澳', '迪士尼'],
+};
+
+const islandStations = new Set(Object.values(HK_ISLAND_LINES).flat());
+export const OUTSIDE_RULE = '蘿蔔糕大細合共滿 6 底，或 XO 醬滿 8 罐，即可選香港島以外車站，每單加 HK$50。';
+export const canTravelOutside = ({ largeQty = 0, smallQty = 0, xoQty = 0 }) =>
+  Number(largeQty) + Number(smallQty) >= 6 || Number(xoQty) >= OUTSIDE_ISLAND_MIN_XO;
+export const stationZone = station => !station || islandStations.has(station) ? 'hk_island' : 'outside_island';
+
+export function updateBookingQty(form, field, value) {
+  const next = { ...form, [field]: value };
+  if (!canTravelOutside(next) && !HK_ISLAND_LINES[next.mtrLine]?.includes(next.station)) {
+    return { ...next, deliveryZone: 'hk_island', mtrLine: '港島綫', station: '' };
+  }
+  return next;
+}
 
 // 訂金規則：7 件或以下免費預訂；8 件或以上需付 25%（兩成五）訂金
 export const DEPOSIT_FREE_MAX_QTY = 7;
@@ -215,33 +243,16 @@ export function validateOrderInput(input) {
   }
 
   if (!PICKUP_TIME_SLOTS.includes(input.timeSlot)) {
-    errors.timeSlot = '請選擇期望交收時段';
+    errors.timeSlot = '請選擇買賣時間';
   }
 
-  const zone = DELIVERY_ZONES[input.deliveryZone];
-  let station = '';
-  let mtrLine = '';
-
-  if (input.deliveryZone === 'outside_island') {
-    mtrLine = String(input.mtrLine ?? '').trim();
-    station = String(input.station ?? '').trim();
-    if (xoQty < OUTSIDE_ISLAND_MIN_XO) errors.deliveryZone = '港島綫以外交收須訂購至少 8 罐 XO醬';
-    if (!mtrLine || !station || mtrLine.length > 30 || station.length > 30) {
-      errors.station = '請填寫港鐵路綫及車站名稱（各限 30 字）';
-    } else if (['港島綫', '港島線'].includes(mtrLine) || HK_ISLAND_LINES['港島綫'].includes(station.replace(/站$/, ''))) {
-      errors.station = '請填寫港島綫以外的車站';
-    }
-  } else if (!zone) {
-    errors.deliveryZone = '站內交收只限港島區港鐵站';
-  } else {
-    mtrLine = String(input.mtrLine ?? '').trim();
-    station = String(input.station ?? '').trim();
-    const lineStations = HK_ISLAND_LINES[mtrLine];
-    if (!lineStations) {
-      errors.station = '請選擇有效的港島區港鐵路綫';
-    } else if (!lineStations.includes(station)) {
-      errors.station = `${station || '所選車站'}不在${mtrLine}上，請重新選擇車站`;
-    }
+  const mtrLine = String(input.mtrLine ?? '').trim();
+  const station = String(input.station ?? '').trim();
+  const deliveryZone = stationZone(station);
+  if (!Object.hasOwn(MTR_LINES, mtrLine) || !MTR_LINES[mtrLine].includes(station)) {
+    errors.station = '請選擇所屬路綫嘅港鐵車站';
+  } else if (deliveryZone === 'outside_island' && !canTravelOutside({ largeQty, smallQty, xoQty })) {
+    errors.deliveryZone = OUTSIDE_RULE;
   }
 
   const notes = String(input.notes ?? '').trim().slice(0, 500);
@@ -257,11 +268,11 @@ export function validateOrderInput(input) {
       smallQty: Number.isInteger(smallQty) ? smallQty : 0,
       pickupDate: input.pickupDate,
       timeSlot: input.timeSlot,
-      deliveryZone: input.deliveryZone,
+      deliveryZone,
       mtrLine,
       station,
       notes,
-      ...calculateOrderPricing({ largeQty, smallQty, xoQty, deliveryZone: input.deliveryZone }),
+      ...calculateOrderPricing({ largeQty, smallQty, xoQty, deliveryZone }),
     },
   };
 }

@@ -1,10 +1,12 @@
+import StationPicker from './StationPicker.jsx';
 import { createDishFlight } from './dishFlight.js';
 import FestivalRoute from './FestivalRoute.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CONTACT_METHODS,
   DEPOSIT_FREE_MAX_QTY,
-  HK_ISLAND_LINES,
+  updateBookingQty,
+  OUTSIDE_RULE,
   PICKUP_DATES,
   PICKUP_TIME_SLOTS,
   PRODUCTS,
@@ -141,26 +143,11 @@ export default function CustomerBooking() {
 
   function updateQty(field, nextVal) {
     const parsed = Math.max(0, Math.min(500, Number.parseInt(nextVal, 10) || 0));
-    setForm((prev) => {
-      if (field === 'xoQty' && parsed < 8 && prev.deliveryZone === 'outside_island') {
-        setStatusAnnouncement('XO醬少於 8 罐，請重新選擇港島區車站');
-        return { ...prev, xoQty: parsed, deliveryZone: 'hk_island', mtrLine: '港島綫', station: '' };
-      }
-      return { ...prev, [field]: parsed };
-    });
+    setForm(prev => updateBookingQty(prev, field, parsed));
     setErrors((prev) => ({ ...prev, quantity: undefined, deliveryZone: undefined }));
   }
 
-  function handleLineChange(line) {
-    const stations = HK_ISLAND_LINES[line] || [];
-    setForm((prev) => ({
-      ...prev,
-      mtrLine: line,
-      // 轉綫後重設車站為該綫首個站，避免出現「車站不在該綫」的錯誤組合
-      station: stations[0] || '',
-    }));
-    setErrors((prev) => ({ ...prev, station: undefined }));
-  }
+
 
   function focusFirstInvalid(errObj) {
     if (errObj.quantity) {
@@ -382,13 +369,13 @@ export default function CustomerBooking() {
                     </dd>
                   </div>
                   <div className="flex justify-between gap-4 py-3">
-                    <dt className="shrink-0 text-[var(--color-text-secondary)]">交收日期與時段</dt>
+                    <dt className="shrink-0 text-[var(--color-text-secondary)]">買賣日期與時段</dt>
                     <dd className="text-right font-medium text-[var(--color-text-primary)]">
                       {formatPickupDate(lookupResult.pickupDate)}・{lookupResult.timeSlot}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-4 py-3">
-                    <dt className="shrink-0 text-[var(--color-text-secondary)]">面交地點</dt>
+                    <dt className="shrink-0 text-[var(--color-text-secondary)]">買賣地點</dt>
                     <dd className="text-right font-medium text-[var(--color-text-primary)]">
                       {lookupResult.mtrLine} {lookupResult.station}站
                       {lookupResult.deliveryFee > 0
@@ -407,7 +394,7 @@ export default function CustomerBooking() {
                         </dd>
                       </div>
                       <div className="flex justify-between gap-4 py-3">
-                        <dt className="shrink-0 text-[var(--color-text-secondary)]">面交時尾數</dt>
+                        <dt className="shrink-0 text-[var(--color-text-secondary)]">交收時尾數</dt>
                         <dd className="text-right font-medium tabular-nums text-[var(--color-text-primary)]">
                           {formatHKD(lookupResult.balanceOnPickup)}
                         </dd>
@@ -434,7 +421,7 @@ export default function CustomerBooking() {
               </div>
             ) : (
               <div className="flex h-full min-h-[220px] items-center border-t border-b border-[var(--color-rule-subtle)] py-8 text-sm text-[var(--color-text-secondary)]">
-                輸入訂單編號與電話號碼後，製作及港鐵站面交進度將顯示於此。
+                輸入訂單編號與電話號碼後，製作及港鐵站交收進度將顯示於此。
               </div>
             )}
           </div>
@@ -498,7 +485,7 @@ export default function CustomerBooking() {
                 </dd>
               </div>
               <div className="flex justify-between gap-4 py-3">
-                <dt className="shrink-0 text-[var(--color-text-secondary)]">面交港鐵站</dt>
+                <dt className="shrink-0 text-[var(--color-text-secondary)]">買賣地點</dt>
                 <dd className="text-right font-medium text-[var(--color-text-primary)]">
                   {createdOrder.mtrLine} {createdOrder.station}站
                 </dd>
@@ -539,7 +526,7 @@ export default function CustomerBooking() {
                     </dd>
                   </div>
                   <div className="flex justify-between gap-4 py-3">
-                    <dt className="text-[var(--color-text-secondary)]">面交時尾數</dt>
+                    <dt className="text-[var(--color-text-secondary)]">交收時尾數</dt>
                     <dd className="font-medium tabular-nums text-[var(--color-text-primary)]">
                       {formatHKD(createdOrder.balanceOnPickup)}
                     </dd>
@@ -595,7 +582,7 @@ export default function CustomerBooking() {
             </figure>
             <div className="selection">
               <h1 className="font-serif-tc">{showcase ? '蘿蔔糕與 XO 醬' : '新春糕點預訂'}</h1>
-              <p>2027 年 1 月 23 日至 2 月 5 日，港鐵站面交</p>
+              <p>2027 年 1 月 23 日至 2 月 5 日，港鐵站交收</p>
               <div className="products">
                 {Object.keys(PRODUCTS).map((key) => {
                   const prod = PRODUCTS[key];
@@ -661,9 +648,9 @@ export default function CustomerBooking() {
                   {errors.quantity}
                 </p>
               )}
-              <p className="terms">每斤 500 克。合共 8 件起收取 25% 訂金。<br />XO 醬滿 8 罐可選港島綫以外交收，每單加 HK$50。</p>
+              <p className="terms">每斤 500 克。合共 8 件起收取 25% 訂金。<br />{OUTSIDE_RULE}</p>
               <a className="continue" href="#pickup">
-                <span>選擇交收時間</span>
+                <span>選擇買賣時間</span>
                 <span aria-live="polite">{pricing.totalQty} 件　{formatHKD(pricing.totalAmount)}</span>
               </a>
             </div>
@@ -679,7 +666,7 @@ export default function CustomerBooking() {
                   取貨日期及時段
                 </h2>
                 <p className="mt-2 text-xs leading-[1.6] text-[var(--color-text-secondary)]">
-                  只限 1月23日 至 2月5日 期間面交取貨，請選擇日期與大約交收時段。
+                  只限 1月23日 至 2月5日 期間取貨，請選擇日期與買賣時間。
                 </p>
               </div>
 
@@ -730,7 +717,7 @@ export default function CustomerBooking() {
 
                 <fieldset>
                   <legend className="mb-2 text-xs font-medium text-[var(--color-text-secondary)]">
-                    期望面交時段
+                    買賣時間
                   </legend>
                   <div className="grid grid-cols-1 border-l border-t border-[var(--color-border-control)] sm:grid-cols-2">
                     {PICKUP_TIME_SLOTS.map((slot) => {
@@ -763,94 +750,27 @@ export default function CustomerBooking() {
                   03
                 </div>
                 <h2 className="font-serif-tc mt-1 text-xl font-bold leading-[1.25] text-[var(--color-text-primary)]">
-                  港鐵站面交地點
+                  買賣地點
                 </h2>
                 <p className="mt-2 text-xs leading-[1.6] text-[var(--color-text-secondary)]">
-                  港島區港鐵站站內交收免費，XO醬滿 8 罐可安排港島綫以外交收（每單加 HK$50）。中轉站（如北角、鰂魚涌、金鐘）可於所屬任何一綫選擇。
+                  香港島各站免費。轉車站可從任何所屬路綫選擇。
                 </p>
               </div>
 
               <fieldset className="border-t border-b border-[var(--color-border-control)] px-4 py-4 lg:col-span-8">
-                <legend className="sr-only">港島區港鐵站面交地點</legend>
+                <legend className="sr-only">買賣地點</legend>
                 <div className="flex items-baseline justify-between gap-4">
                   <span className="text-sm font-bold text-[var(--color-text-primary)]">
                     港鐵站內交收
                   </span>
                   <span className="shrink-0 text-xs font-medium tabular-nums text-[var(--color-accent-text)]">
-                    {pricing.deliveryFee ? formatHKD(pricing.deliveryFee) : '免費'}
+                    {!form.station ? '請選擇車站' : pricing.deliveryFee ? formatHKD(pricing.deliveryFee) : '免費'}
                   </span>
                 </div>
-                <p className="mt-1 text-xs leading-[1.55] text-[var(--color-text-secondary)]">
-                  請選擇交收範圍，再填寫路綫及車站。
-                </p>
-
-                <label className="mt-3 block">
-                  交收範圍
-                  <select className="ml-2 border p-2" value={form.deliveryZone} onChange={(e) => {
-                    const deliveryZone = e.target.value;
-                    setForm((prev) => ({
-                      ...prev, deliveryZone,
-                      mtrLine: deliveryZone === 'hk_island' ? '港島綫' : '',
-                      station: deliveryZone === 'hk_island' ? '西灣河' : '',
-                    }));
-                  }}>
-                    <option value="hk_island">港島區（免費）</option>
-                    <option value="outside_island" disabled={form.xoQty < 8}>港島綫以外（8 罐起，每單 HK$50）</option>
-                  </select>
-                </label>
-                {form.deliveryZone === 'outside_island' ? (
-                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                    <label>港鐵路綫<input className="block w-full border p-2" maxLength={30} required value={form.mtrLine} onChange={(e) => setForm((prev) => ({ ...prev, mtrLine: e.target.value }))} /></label>
-                    <label>港鐵站<input className="block w-full border p-2" maxLength={30} required value={form.station} onChange={(e) => setForm((prev) => ({ ...prev, station: e.target.value }))} /></label>
-                  </div>
-                ) : (
-                <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <label
-                      htmlFor="mtr-line"
-                      className="block text-xs font-medium text-[var(--color-text-secondary)]"
-                    >
-                      港鐵路綫
-                    </label>
-                    <select
-                      id="mtr-line"
-                      value={form.mtrLine}
-                      onChange={(e) => handleLineChange(e.target.value)}
-                      className="mt-1.5 min-h-[44px] w-full border border-[var(--color-border-control)] bg-[var(--color-bg-surface)] px-3 py-2 text-base text-[var(--color-text-primary)] focus:border-[var(--color-border-strong)] sm:text-sm"
-                    >
-                      {Object.keys(HK_ISLAND_LINES).map((line) => (
-                        <option key={line} value={line}>
-                          {line}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="mtr-station"
-                      className="block text-xs font-medium text-[var(--color-text-secondary)]"
-                    >
-                      港鐵站
-                    </label>
-                    <select
-                      id="mtr-station"
-                      ref={stationSelectRef}
-                      value={form.station}
-                      onChange={(e) =>
-                        setForm((prev) => ({ ...prev, station: e.target.value }))
-                      }
-                      className="mt-1.5 min-h-[44px] w-full border border-[var(--color-border-control)] bg-[var(--color-bg-surface)] px-3 py-2 text-base text-[var(--color-text-primary)] focus:border-[var(--color-border-strong)] sm:text-sm"
-                    >
-                      {!form.station && <option value="">請選擇車站</option>}
-                      {(HK_ISLAND_LINES[form.mtrLine] || []).map((st) => (
-                        <option key={st} value={st}>
-                          {form.mtrLine} — {st}站
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-                )}
+                <StationPicker form={form} stationRef={stationSelectRef} onChange={patch => {
+                  setForm(prev => ({ ...prev, ...patch }));
+                  setErrors(prev => ({ ...prev, station: undefined, deliveryZone: undefined }));
+                }} />
               </fieldset>
 
               {(errors.deliveryZone || errors.station) && (
@@ -1051,15 +971,15 @@ export default function CustomerBooking() {
                   </dd>
                 </div>
                 <div className="flex justify-between gap-4 py-3">
-                  <dt className="text-[var(--color-text-secondary)]">交收時段</dt>
+                  <dt className="text-[var(--color-text-secondary)]">買賣時間</dt>
                   <dd className="text-right font-medium tabular-nums text-[var(--color-text-primary)]">
                     {form.timeSlot}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-4 py-3">
-                  <dt className="text-[var(--color-text-secondary)]">面交港鐵站</dt>
+                  <dt className="text-[var(--color-text-secondary)]">買賣地點</dt>
                   <dd className="text-right font-medium text-[var(--color-text-primary)]">
-                    {form.mtrLine} {form.station}站
+                    {form.mtrLine} {form.station ? form.station + '站' : '請選擇車站'}
                   </dd>
                 </div>
                 {pricing.xoQty > 0 && (<div className="flex justify-between"><dt>XO醬 × {pricing.xoQty}罐</dt><dd>{formatHKD(pricing.xoSubtotal)}</dd></div>)}
@@ -1080,7 +1000,7 @@ export default function CustomerBooking() {
                       </dd>
                     </div>
                     <div className="flex justify-between gap-4 py-3">
-                      <dt className="text-[var(--color-text-secondary)]">面交時尾數</dt>
+                      <dt className="text-[var(--color-text-secondary)]">交收時尾數</dt>
                       <dd className="shrink-0 font-medium tabular-nums text-[var(--color-text-primary)]">
                         {formatHKD(pricing.balanceOnPickup)}
                       </dd>
@@ -1104,7 +1024,7 @@ export default function CustomerBooking() {
                   <div className="text-[11px] text-[var(--color-text-secondary)]">
                     {pricing.requiresDeposit
                       ? `需先付 25% 訂金 ${formatHKD(pricing.depositAmount)} 確認訂單`
-                      : '無需訂金・面交時全數付款'}
+                      : '無需訂金・交收時全數付款'}
                   </div>
                 </div>
                 <div className="font-serif-tc text-2xl font-bold tabular-nums text-[var(--color-accent-text)]">
@@ -1133,7 +1053,7 @@ export default function CustomerBooking() {
                 disabled={submitting}
                 className="mt-6 min-h-[48px] w-full bg-[var(--color-accent-solid)] py-3.5 text-sm font-medium tracking-wide text-[var(--color-accent-on-solid)] transition-colors duration-150 hover:bg-[var(--color-accent-hover)] disabled:opacity-50"
               >
-                {submitting ? '正在提交預約…' : '提交面交預約'}
+                {submitting ? '正在提交預約…' : '提交交收預約'}
               </button>
             </div>
 

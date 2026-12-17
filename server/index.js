@@ -192,11 +192,12 @@ export function createApp(options = {}) {
       return res.status(400).json({ error: '無效的訂單狀態' });
     }
     const existing = await db.getOrderById(id);
-    const changes = req.body || {};
+    const changes = { ...req.body };
     const bookingFields = ['largeQty', 'smallQty', 'xoQty', 'deliveryZone', 'station', 'mtrLine'];
     if (existing && bookingFields.some((field) => changes[field] !== undefined && changes[field] !== existing[field])) {
       const result = validateOrderInput({ ...existing, ...changes });
       if (!result.isValid) return res.status(400).json({ error: Object.values(result.errors)[0], errors: result.errors });
+      for (const field of bookingFields) changes[field] = result.sanitized[field];
     }
     const updated = await db.updateOrder(id, changes, existing);
     if (!updated) {
