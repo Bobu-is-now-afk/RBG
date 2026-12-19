@@ -35,12 +35,17 @@ export const PICKUP_DATES = [
   { value: '2027-02-05', label: '2月5日 (星期五)' },
 ];
 
-export const PICKUP_TIME_SLOTS = [
-  '10:00 - 13:00 (上午)',
-  '13:00 - 17:00 (下午)',
-  '17:00 - 20:00 (傍晚)',
-  '20:00 - 21:30 (晚上)',
-];
+export const DEFAULT_PICKUP_TIME = '10:00';
+
+export function validPickupTime(value) {
+  return typeof value === 'string' && /^(?:(?:1[0-9]|20):[0-5][0-9]|21:00)$/.test(value);
+}
+
+export function displayTime(value) {
+  if (!validPickupTime(value)) return value;
+  const hour = Number(value.slice(0, 2));
+  return `${hour % 12 || 12}:${value.slice(3)} ${hour < 12 ? 'AM' : 'PM'}`;
+}
 
 export const CONTACT_METHODS = ['WhatsApp', '致電聯絡'];
 
@@ -202,7 +207,7 @@ export function calculateOrderPricing({ largeQty, smallQty, xoQty, deliveryZone 
   };
 }
 
-export function validateOrderInput(input) {
+export function validateOrderInput(input, existingTime = null) {
   const errors = {};
   const customerName = String(input.customerName ?? '').trim();
   const phone = String(input.phone ?? '').replace(/\s|-/g, '').trim();
@@ -242,8 +247,8 @@ export function validateOrderInput(input) {
     errors.pickupDate = '取糕日期只限 1月23日 至 2月5日';
   }
 
-  if (!PICKUP_TIME_SLOTS.includes(input.timeSlot)) {
-    errors.timeSlot = '請選擇買賣時間';
+  if (!validPickupTime(input.timeSlot) && !(existingTime && input.timeSlot === existingTime)) {
+    errors.timeSlot = '請選擇上午 10:00 至晚上 9:00 之間的時間';
   }
 
   const mtrLine = String(input.mtrLine ?? '').trim();

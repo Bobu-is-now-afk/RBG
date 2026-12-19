@@ -1,3 +1,4 @@
+import PickupClock from './PickupClock.jsx';
 import StationPicker from './StationPicker.jsx';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -6,7 +7,7 @@ import {
   updateBookingQty,
   ORDER_STATUSES,
   PICKUP_DATES,
-  PICKUP_TIME_SLOTS,
+  DEFAULT_PICKUP_TIME, displayTime,
   STATUS_META,
   calculateOrderPricing,
 } from '../../shared/constants.js';
@@ -65,7 +66,7 @@ export default function CmsDashboard() {
     smallQty: 0,
     xoQty: 0,
     pickupDate: PICKUP_DATES[0].value,
-    timeSlot: PICKUP_TIME_SLOTS[0],
+    timeSlot: DEFAULT_PICKUP_TIME,
     deliveryZone: 'hk_island',
     mtrLine: '港島綫',
     station: '西灣河',
@@ -296,7 +297,7 @@ export default function CmsDashboard() {
       smallQty: 0,
     xoQty: 0,
       pickupDate: PICKUP_DATES[0].value,
-      timeSlot: PICKUP_TIME_SLOTS[0],
+      timeSlot: DEFAULT_PICKUP_TIME,
       deliveryZone: 'hk_island',
       mtrLine: '港島綫',
       station: '西灣河',
@@ -982,7 +983,7 @@ export default function CmsDashboard() {
                             {formatPickupDate(order.pickupDate)}
                           </td>
                           <td className="whitespace-nowrap px-3 py-3 text-[var(--color-text-secondary)]">
-                            {order.timeSlot}
+                            {displayTime(order.timeSlot)}
                           </td>
                           <td className="whitespace-nowrap px-3 py-3 text-[var(--color-text-secondary)]">
                             {getZoneShortLabel(order.deliveryZone)}
@@ -1225,9 +1226,9 @@ export default function CmsDashboard() {
               {!editMode ? (
                 <dl className="divide-y divide-[var(--color-rule-subtle)] text-xs">
                   <div className="flex justify-between gap-4 py-2.5">
-                    <dt className="shrink-0 text-[var(--color-text-secondary)]">買賣日期與時段</dt>
+                    <dt className="shrink-0 text-[var(--color-text-secondary)]">買賣日期與時間</dt>
                     <dd className="text-right font-bold text-[var(--color-text-primary)]">
-                      {formatPickupDate(activeOrder.pickupDate)}・{activeOrder.timeSlot}
+                      {formatPickupDate(activeOrder.pickupDate)}・{displayTime(activeOrder.timeSlot)}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-4 py-2.5">
@@ -1335,23 +1336,8 @@ export default function CmsDashboard() {
                       </select>
                     </div>
                     <div>
-                      <label htmlFor="edit-time-slot" className="block text-[var(--color-text-secondary)]">
-                        買賣時間
-                      </label>
-                      <select
-                        id="edit-time-slot"
-                        value={editDraft.timeSlot}
-                        onChange={(e) =>
-                          setEditDraft((d) => ({ ...d, timeSlot: e.target.value }))
-                        }
-                        className="mt-1 min-h-[38px] w-full border border-[var(--color-border-control)] bg-[var(--color-bg-surface)] px-2 py-1.5 text-base sm:text-xs"
-                      >
-                        {PICKUP_TIME_SLOTS.map((s) => (
-                          <option key={s} value={s}>
-                            {s}
-                          </option>
-                        ))}
-                      </select>
+                      <span>買賣時間</span>
+                      <PickupClock value={editDraft.timeSlot} onChange={timeSlot => setEditDraft(prev => ({ ...prev, timeSlot }))} />
                     </div>
                   </div>
                   <StationPicker form={editDraft} onChange={patch => setEditDraft(prev => ({ ...prev, ...patch }))} />
@@ -1588,21 +1574,8 @@ export default function CmsDashboard() {
                   </select>
                 </div>
                 <div>
-                  <label htmlFor="new-slot" className="block text-[var(--color-text-secondary)]">
-                    買賣時間
-                  </label>
-                  <select
-                    id="new-slot"
-                    value={newOrderForm.timeSlot}
-                    onChange={(e) => setNewOrderForm((f) => ({ ...f, timeSlot: e.target.value }))}
-                    className="mt-1 min-h-[38px] w-full border border-[var(--color-border-control)] bg-[var(--color-bg-surface)] px-2.5 py-2 text-base sm:text-xs"
-                  >
-                    {PICKUP_TIME_SLOTS.map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
+                  <span>買賣時間</span>
+                  <PickupClock value={newOrderForm.timeSlot} onChange={timeSlot => setNewOrderForm(prev => ({ ...prev, timeSlot }))} />
                 </div>
               </div>
 
