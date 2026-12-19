@@ -1,4 +1,6 @@
 function orderSummary(order) {
+  const name = order.customer_name.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ').replaceAll('`', 'ˋ');
+  const contact = order.contact_method === 'WhatsApp' ? 'WhatsApp' : '致電聯絡';
   const items = [
     ['大底', order.large_qty],
     ['細底', order.small_qty],
@@ -6,6 +8,8 @@ function orderSummary(order) {
   ].filter(([, qty]) => qty > 0).map(([name, qty]) => `${name} × ${qty}`);
   return '@everyone ' + [
     `新訂單 ${order.order_code}`,
+    '顧客：`' + name + '`',
+    `${contact}：+852 ${order.phone}`,
     `${items.join('、')}｜HK$${order.total_amount}`,
     `買賣時間：${order.pickup_date} ${order.time_slot}`,
     `買賣地點：${order.mtr_line}・${order.station}站`,
@@ -28,21 +32,18 @@ export async function dispatchDiscord(request, orderId = null, webhook = process
     let delivered = false;
     let delay = 60 * 2 ** (job.attempts - 1);
     try {
-      // Jobs queued before the trigger upgrade lack pickup details.
-      let order = job.payload;
-      if (!order.mtr_line || !order.station || order.delivery_fee == null) {
-        const [pickup] = await request(
-          'rbg_orders?select=mtr_line,station,delivery_fee&id=eq.' + Number(job.order_id)
-        );
-        if (!pickup) throw new Error('Pickup details unavailable');
-        order = { ...order, ...pickup };
-      }
+      // Read contact data at dispatch only. Never copy it into the retry queue.
+      const [details] = await request(
+        'rbg_orders?select=customer_name,phone,contact_method,mtr_line,station,delivery_fee&id=eq.' + Number(job.order_id)
+      );
+      if (!details) throw new Error('Order unavailable');
+      const order = { ...job.payload, ...details };
       const response = await fetch(webhook + '?wait=true', {
         method: 'POST',
         redirect: 'error',
         signal: AbortSignal.timeout(3500),
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: orderSummary(order), allowed_mentions: { parse: ['everyone'] } }),
+        body: JSON.stringify({ content: orderSummary(order), allowed_mentions: { parse: ['everyone'] }, flags: 4 }),
       });
       delivered = response.ok;
       if (response.status === 429) {
