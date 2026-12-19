@@ -36,7 +36,7 @@ test('pricing, deposit tiers, and HK Island line/station validation', () => {
     largeQty: 1,
     smallQty: 0,
     pickupDate: '2027-01-22',
-    timeSlot: '10:00 - 13:00 (上午)',
+    timeSlot: '10:00',
     deliveryZone: 'hk_island',
     mtrLine: '港島綫',
     station: '西灣河',
@@ -53,7 +53,7 @@ test('pricing, deposit tiers, and HK Island line/station validation', () => {
         largeQty: 0,
         smallQty: 1,
         pickupDate: '2027-02-05',
-        timeSlot: '17:00 - 20:00 (傍晚)',
+        timeSlot: '17:00',
         deliveryZone: 'hk_island',
         mtrLine: line,
         station,
@@ -70,7 +70,7 @@ test('pricing, deposit tiers, and HK Island line/station validation', () => {
     largeQty: 1,
     smallQty: 0,
     pickupDate: '2027-01-28',
-    timeSlot: '13:00 - 17:00 (下午)',
+    timeSlot: '13:00',
     deliveryZone: 'hk_island',
     mtrLine: '將軍澳綫',
     station: '西灣河',
@@ -85,7 +85,7 @@ test('pricing, deposit tiers, and HK Island line/station validation', () => {
     largeQty: 4,
     smallQty: 6,
     pickupDate: '2027-01-28',
-    timeSlot: '13:00 - 17:00 (下午)',
+    timeSlot: '13:00',
     deliveryZone: 'hk_island',
     mtrLine: '觀塘綫',
     station: '旺角',
@@ -100,7 +100,7 @@ test('pricing, deposit tiers, and HK Island line/station validation', () => {
     largeQty: 1,
     smallQty: 0,
     pickupDate: '2027-01-28',
-    timeSlot: '13:00 - 17:00 (下午)',
+    timeSlot: '13:00',
     deliveryZone: 'hk_island',
     mtrLine: '港島綫',
     station: '中環',
@@ -132,7 +132,7 @@ test('API lifecycle: booking, lookup, passcode login, CMS stats, filters, and st
         largeQty: 2,
         smallQty: 1,
         pickupDate: '2027-01-23',
-        timeSlot: '10:00 - 13:00 (上午)',
+        timeSlot: '10:00',
         deliveryZone: 'hk_island',
         mtrLine: '港島綫',
         station: '西灣河',
@@ -154,7 +154,7 @@ test('API lifecycle: booking, lookup, passcode login, CMS stats, filters, and st
         largeQty: 1,
         smallQty: 0,
         pickupDate: '2027-01-26',
-        timeSlot: '17:00 - 20:00 (傍晚)',
+        timeSlot: '17:00',
         deliveryZone: 'hk_island',
         mtrLine: '將軍澳綫',
         station: '北角',
@@ -173,7 +173,7 @@ test('API lifecycle: booking, lookup, passcode login, CMS stats, filters, and st
         largeQty: 5,
         smallQty: 5,
         pickupDate: '2027-02-01',
-        timeSlot: '13:00 - 17:00 (下午)',
+        timeSlot: '13:00',
         deliveryZone: 'hk_island',
         mtrLine: '港島綫',
         station: '鰂魚涌',
@@ -272,7 +272,7 @@ test('XO meetup requires eight jars and applies one HK$50 fee per order', () => 
     smallQty: 1,
     xoQty: 7,
     pickupDate: '2027-01-23',
-    timeSlot: '10:00 - 13:00 (上午)',
+    timeSlot: '10:00',
     deliveryZone: 'outside_island',
     mtrLine: '荃灣綫',
     station: '旺角',
@@ -299,7 +299,7 @@ test('XO meetup requires eight jars and applies one HK$50 fee per order', () => 
 test('station eligibility, fee and quantity changes across all MTR lines', () => {
   const form = {
     customerName: 'Test', phone: '91234567', pickupDate: '2027-01-23',
-    timeSlot: '10:00 - 13:00 (上午)', largeQty: 3, smallQty: 3, xoQty: 0,
+    timeSlot: '10:00', largeQty: 3, smallQty: 3, xoQty: 0,
     mtrLine: '東鐵綫', station: '紅磡', deliveryZone: 'outside_island',
   };
   assert.equal(Object.keys(MTR_LINES).length, 10);
@@ -323,4 +323,22 @@ test('station eligibility, fee and quantity changes across all MTR lines', () =>
   assert.equal(calculateOrderPricing(reduced).deliveryFee, 0);
   assert.equal(updateBookingQty({ ...form, xoQty: 8 }, 'largeQty', 2).station, '紅磡');
   assert.equal(updateBookingQty(form, 'xoQty', 0).station, '紅磡');
+});
+
+test('pickup accepts every minute from 10 AM through 9 PM only', async () => {
+  const { validPickupTime, displayTime } = await import('../shared/constants.js');
+  for (let i = 0; i < 1440; i++) {
+    const time = String(Math.floor(i / 60)).padStart(2, '0') + ':' + String(i % 60).padStart(2, '0');
+    assert.equal(validPickupTime(time), i >= 600 && i <= 1260, time);
+  }
+  assert.equal(displayTime('10:00'), '10:00 AM');
+  assert.equal(displayTime('12:07'), '12:07 PM');
+  assert.equal(displayTime('21:00'), '9:00 PM');
+  const legacy = '20:00 - 21:30 (晚上)';
+  assert.equal(displayTime(legacy), legacy);
+  assert.ok(validateOrderInput({ timeSlot: legacy }).errors.timeSlot);
+  assert.equal(validateOrderInput({ timeSlot: legacy }, legacy).errors.timeSlot, undefined);
+  for (const bad of [null, ['10:00'], '10:60', '9:30 PM', '21:01', '10:0']) {
+    assert.ok(validateOrderInput({ timeSlot: bad }).errors.timeSlot);
+  }
 });

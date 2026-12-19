@@ -1,3 +1,4 @@
+import PickupClock from './PickupClock.jsx';
 import StationPicker from './StationPicker.jsx';
 import { createDishFlight } from './dishFlight.js';
 import FestivalRoute from './FestivalRoute.jsx';
@@ -8,7 +9,7 @@ import {
   updateBookingQty,
   OUTSIDE_RULE,
   PICKUP_DATES,
-  PICKUP_TIME_SLOTS,
+  DEFAULT_PICKUP_TIME, displayTime,
   PRODUCTS,
   calculateOrderPricing,
   validateOrderInput,
@@ -29,7 +30,7 @@ const INITIAL_FORM = {
   smallQty: 0,
   xoQty: 0,
   pickupDate: PICKUP_DATES[0].value,
-  timeSlot: PICKUP_TIME_SLOTS[0],
+  timeSlot: DEFAULT_PICKUP_TIME,
   deliveryZone: 'hk_island',
   mtrLine: '港島綫',
   station: '西灣河',
@@ -369,9 +370,9 @@ export default function CustomerBooking() {
                     </dd>
                   </div>
                   <div className="flex justify-between gap-4 py-3">
-                    <dt className="shrink-0 text-[var(--color-text-secondary)]">買賣日期與時段</dt>
+                    <dt className="shrink-0 text-[var(--color-text-secondary)]">買賣日期與時間</dt>
                     <dd className="text-right font-medium text-[var(--color-text-primary)]">
-                      {formatPickupDate(lookupResult.pickupDate)}・{lookupResult.timeSlot}
+                      {formatPickupDate(lookupResult.pickupDate)}・{displayTime(lookupResult.timeSlot)}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-4 py-3">
@@ -479,9 +480,9 @@ export default function CustomerBooking() {
                 </dd>
               </div>
               <div className="flex justify-between gap-4 py-3">
-                <dt className="shrink-0 text-[var(--color-text-secondary)]">取貨日期及時段</dt>
+                <dt className="shrink-0 text-[var(--color-text-secondary)]">取貨日期及時間</dt>
                 <dd className="text-right font-medium text-[var(--color-text-primary)]">
-                  {formatPickupDate(createdOrder.pickupDate)}・{createdOrder.timeSlot}
+                  {formatPickupDate(createdOrder.pickupDate)}・{displayTime(createdOrder.timeSlot)}
                 </dd>
               </div>
               <div className="flex justify-between gap-4 py-3">
@@ -663,7 +664,7 @@ export default function CustomerBooking() {
                   02
                 </div>
                 <h2 className="font-serif-tc mt-1 text-xl font-bold leading-[1.25] text-[var(--color-text-primary)]">
-                  取貨日期及時段
+                  取貨日期及時間
                 </h2>
                 <p className="mt-2 text-xs leading-[1.6] text-[var(--color-text-secondary)]">
                   只限 1月23日 至 2月5日 期間取貨，請選擇日期與買賣時間。
@@ -719,26 +720,7 @@ export default function CustomerBooking() {
                   <legend className="mb-2 text-xs font-medium text-[var(--color-text-secondary)]">
                     買賣時間
                   </legend>
-                  <div className="grid grid-cols-1 border-l border-t border-[var(--color-border-control)] sm:grid-cols-2">
-                    {PICKUP_TIME_SLOTS.map((slot) => {
-                      const active = form.timeSlot === slot;
-                      return (
-                        <button
-                          key={slot}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => setForm((prev) => ({ ...prev, timeSlot: slot }))}
-                          className={`min-h-[44px] border-b border-r border-[var(--color-border-control)] px-4 py-3 text-left text-xs font-medium tabular-nums transition-colors duration-150 ${
-                            active
-                              ? 'bg-[var(--color-accent-solid)] text-[var(--color-accent-on-solid)]'
-                              : 'bg-[var(--color-bg-surface)] text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)]'
-                          }`}
-                        >
-                          {slot}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <PickupClock value={form.timeSlot} onChange={timeSlot => setForm(prev => ({ ...prev, timeSlot }))} />
                 </fieldset>
               </div>
             </section>
@@ -935,7 +917,7 @@ export default function CustomerBooking() {
           <aside id={showcase ? 'review' : undefined} className="lg:sticky lg:top-8 lg:col-span-4">
             {showcase && <div className="ticket" key={form.pickupDate + form.timeSlot + form.station}>
               <strong>{form.pickupDate.slice(5).replace('-', ' / ')}</strong>
-              <span>{form.timeSlot.split(' (')[0]}<br />{form.station ? form.station + '站' : '請選擇車站'}</span>
+              <span>{displayTime(form.timeSlot)}<br />{form.station ? form.station + '站' : '請選擇車站'}</span>
             </div>}
             <div className="border-t-2 border-b-2 border-[var(--color-border-strong)] bg-[var(--color-bg-surface)] p-6">
               <div className="flex items-baseline justify-between border-b border-[var(--color-rule-subtle)] pb-3">
@@ -973,7 +955,7 @@ export default function CustomerBooking() {
                 <div className="flex justify-between gap-4 py-3">
                   <dt className="text-[var(--color-text-secondary)]">買賣時間</dt>
                   <dd className="text-right font-medium tabular-nums text-[var(--color-text-primary)]">
-                    {form.timeSlot}
+                    {displayTime(form.timeSlot)}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-4 py-3">

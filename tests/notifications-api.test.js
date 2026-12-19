@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp } from '../server/index.js';
-import { PICKUP_DATES, PICKUP_TIME_SLOTS } from '../shared/constants.js';
+import { PICKUP_DATES, DEFAULT_PICKUP_TIME } from '../shared/constants.js';
 
 test('production refuses temporary order storage and partial configuration', () => {
   for (const env of [{ VERCEL_ENV: 'production' }, { SUPABASE_URL: 'https://example.invalid' }]) {
@@ -35,7 +35,7 @@ test('both order routes dispatch after persistence, survive notification failure
       headers: { 'Content-Type': 'application/json', ...headers },
       body: JSON.stringify({
         customerName: 'Test', phone: '9'.repeat(8), xoQty: 8,
-        pickupDate: PICKUP_DATES[0].value, timeSlot: PICKUP_TIME_SLOTS[0],
+        pickupDate: PICKUP_DATES[0].value, timeSlot: DEFAULT_PICKUP_TIME,
         deliveryZone: 'hk_island', mtrLine: '港島綫', station: '西灣河',
       }),
     });

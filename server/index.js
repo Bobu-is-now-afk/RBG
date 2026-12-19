@@ -193,9 +193,9 @@ export function createApp(options = {}) {
     }
     const existing = await db.getOrderById(id);
     const changes = { ...req.body };
-    const bookingFields = ['largeQty', 'smallQty', 'xoQty', 'deliveryZone', 'station', 'mtrLine'];
+    const bookingFields = ['largeQty', 'smallQty', 'xoQty', 'deliveryZone', 'station', 'mtrLine', 'timeSlot', 'pickupDate'];
     if (existing && bookingFields.some((field) => changes[field] !== undefined && changes[field] !== existing[field])) {
-      const result = validateOrderInput({ ...existing, ...changes });
+      const result = validateOrderInput({ ...existing, ...changes }, existing.timeSlot);
       if (!result.isValid) return res.status(400).json({ error: Object.values(result.errors)[0], errors: result.errors });
       for (const field of bookingFields) changes[field] = result.sanitized[field];
     }
