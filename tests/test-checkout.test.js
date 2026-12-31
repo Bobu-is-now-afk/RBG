@@ -83,3 +83,20 @@ test('Supabase marks tests on initial insert and scopes normal reads and deletes
   await db.listOrders();
   await db.deleteOrder(1);
 });
+
+test('historical archive keeps the original row, is excluded from fulfillment and can be restored', t => {
+  const db = createDatabase(':memory:');
+  t.after(() => db.db.close());
+  const old = db.createOrder(input);
+  const recent = db.createOrder(input);
+  const archive = db.db.prepare("UPDATE orders SET is_test = 1, archived_at = 'batch' WHERE id = ?");
+  archive.run(old.id);
+  assert.deepEqual(db.listOrders().map(row => row.id), [recent.id]);
+  assert.equal(db.lookupOrder(old.orderCode, input.phone), null);
+  assert.equal(db.getDashboardStats().notRead.totalPotential, 70);
+  assert.equal(db.updateOrder(old.id, { largeQty: 4 }), null);
+  assert.equal(db.listTests()[0].code, old.orderCode);
+  db.db.prepare("UPDATE orders SET is_test = 0, archived_at = NULL WHERE id = ? AND archived_at = 'batch'").run(old.id);
+  assert.deepEqual(db.lookupOrder(old.orderCode, input.phone), old);
+  assert.equal(db.getDashboardStats().notRead.totalPotential, 140);
+});
