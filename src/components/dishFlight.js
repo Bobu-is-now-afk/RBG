@@ -10,7 +10,8 @@ export function createDishFlight(track, stage) {
     const remaining = track.getBoundingClientRect().bottom;
     const height = stage.offsetHeight;
     const progress = (height - remaining) / height;
-    const flying = progress > 0 && progress < 1;
+    // Release fixed layers once the last item lands, even at a padded #menu anchor.
+    const flying = progress > 0 && progress < .98;
     form.toggleAttribute('data-flying', flying);
     if (!flying) return;
     const origin = source.getBoundingClientRect();
