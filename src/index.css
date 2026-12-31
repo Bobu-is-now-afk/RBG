@@ -276,3 +276,17 @@ body:has(.poster) { overflow-x: clip; }
   .festival-actions a { padding: 12px 24px; font-size: 17px; }
   .festival-actions button { font-size: 12px; }
 }
+
+.kitchen .cake-pair img {
+  object-fit: contain;
+  object-position: center;
+  border-radius: 0;
+  filter: drop-shadow(0 18px 14px #2b1d0d44);
+}
+.kitchen .cake-pair .round-tin { width: 85%; height: 66%; top: 4%; left: 0; transform: rotate(-6deg); }
+.kitchen .cake-pair .small-tin { width: 66%; height: 49%; right: 2%; bottom: 3%; transform: rotate(6deg); }
+@media (max-width: 960px) {
+  .kitchen .cake-pair .round-tin { width: 61%; height: 88%; top: 1%; }
+  .kitchen .cake-pair .small-tin { width: 47%; height: 68%; bottom: 8%; }
+  .kitchen .cake-pair .seal { font-size: 15px; padding: 12px; top: 0; }
+}
