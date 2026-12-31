@@ -65,14 +65,15 @@ export function createSupabaseDatabase({ url, secretKey, fetchImpl = fetch }) {
     return response.status === 204 ? null : response.json();
   }
 
-  async function createOrder(data, status = 'Not read', sellerNotes = '') {
+  async function createOrder(data, status = 'Not read', sellerNotes = '', test = false) {
     for (let attempt = 0; attempt < 4; attempt++) {
       try {
         const [row] = await request('rbg_orders', {
           method: 'POST',
           body: {
             ...editableFields({ ...data, status, sellerNotes }),
-            order_code: generateOrderCode(data.pickupDate),
+            order_code: (test ? 'TEST-' : '') + generateOrderCode(data.pickupDate),
+            ...(test ? { is_test: true, archived_at: new Date().toISOString() } : {}),
             customer_name: data.customerName, phone: data.phone, contact_method: data.contactMethod || 'WhatsApp',
           },
         });
@@ -84,7 +85,7 @@ export function createSupabaseDatabase({ url, secretKey, fetchImpl = fetch }) {
   }
 
   async function readRow(id) {
-    const [row] = await request('rbg_orders?id=eq.' + Number(id));
+    const [row] = await request('rbg_orders?is_test=is.false&archived_at=is.null&id=eq.' + Number(id));
     return row;
   }
 
@@ -97,7 +98,7 @@ export function createSupabaseDatabase({ url, secretKey, fetchImpl = fetch }) {
     const existing = snapshot === undefined ? await getOrderById(id) : snapshot;
     if (!existing) return null;
     const changes = getOrderChanges(existing, updates);
-    const [updated] = await request('rbg_orders?id=eq.' + Number(id) + '&revision=eq.' + existing.revision, {
+    const [updated] = await request('rbg_orders?is_test=is.false&archived_at=is.null&id=eq.' + Number(id) + '&revision=eq.' + existing.revision, {
       method: 'PATCH', body: editableFields({ ...existing, ...changes }),
     });
     if (!updated) throw Object.assign(new Error('Order changed concurrently'), { status: 409 });
@@ -107,7 +108,7 @@ export function createSupabaseDatabase({ url, secretKey, fetchImpl = fetch }) {
   async function readOrders(order, select = '*') {
     const rows = [];
     for (let page = 0; page < 50; page++) {
-      const batch = await request(`rbg_orders?select=${select}&order=${order}&limit=500&offset=${rows.length}`);
+      const batch = await request(`rbg_orders?is_test=is.false&archived_at=is.null&select=${select}&order=${order}&limit=500&offset=${rows.length}`);
       rows.push(...batch);
       if (batch.length < 500) return rows;
     }
@@ -116,6 +117,9 @@ export function createSupabaseDatabase({ url, secretKey, fetchImpl = fetch }) {
 
   return {
     request, createOrder, updateOrder,
+    async listTests() {
+      return request('rbg_orders?select=code:order_code,archivedAt:archived_at,amount:total_amount&is_test=is.true&order=archived_at.desc,id.desc&limit=100');
+    },
     async lookupOrder(code, phone) {
       const [row] = await request('rpc/rbg_lookup', {
         method: 'POST',
@@ -134,7 +138,7 @@ export function createSupabaseDatabase({ url, secretKey, fetchImpl = fetch }) {
       return dashboardStats(rows);
     },
     async deleteOrder(id) {
-      const rows = await request('rbg_orders?id=eq.' + Number(id), { method: 'DELETE' });
+      const rows = await request('rbg_orders?is_test=is.false&archived_at=is.null&id=eq.' + Number(id), { method: 'DELETE' });
       return rows.length > 0;
     },
     async bulkUpdateStatus(ids, status) {

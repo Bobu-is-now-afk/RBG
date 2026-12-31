@@ -108,6 +108,7 @@ function FestivalPoster({ paused, setPaused }) {
 }
 
 export default function CustomerBooking() {
+  const testing = new URLSearchParams(window.location.search).has('test');
   const showcase = new URLSearchParams(window.location.search).has('showcase');
   const [paused, setPaused] = useState(() => showcase && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [activeTab, setActiveTab] = useState('book'); // 'book' | 'lookup'
@@ -177,7 +178,7 @@ export default function CustomerBooking() {
     setErrors({});
     setSubmitting(true);
     try {
-      const res = await fetch('/api/orders', {
+      const res = await fetch(testing ? '/api/admin/test-orders' : '/api/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(validation.sanitized),
@@ -251,6 +252,9 @@ export default function CustomerBooking() {
   return (
     <div className={showcase ? 'shop festival' : 'shop kitchen'} data-still={showcase && paused ? 'yes' : undefined}>
       <div role="status" className="sr-only">{statusAnnouncement}</div>
+      {testing && <div role="status" className="fixed bottom-0 inset-x-0 z-30 bg-black px-2 py-2 text-center text-sm text-white">
+        測試模式 · 不會通知或備貨　<a className="underline" href="/cms">返回後台</a>
+      </div>}
       <header className="shop-head">
         <strong className="font-serif-tc">香港手工蘿蔔糕</strong>
         <nav aria-label="顧客功能">
@@ -437,10 +441,10 @@ export default function CustomerBooking() {
               預約確認 RECEIPT
             </div>
             <h2 className="font-serif-tc mt-2 text-3xl font-bold leading-[1.2] text-[var(--color-text-primary)]">
-              預約申請已收到
+              {testing ? '測試單已封存' : '預約申請已收到'}
             </h2>
             <p className="mt-3 text-sm leading-[1.6] text-[var(--color-text-secondary)]">
-              請保存或複製下方訂單編號。<strong className="text-[var(--color-text-primary)]">我們會經 WhatsApp 發訊息到 {createdOrder.phone} 確認這個訂單</strong>，回覆確認後訂單才正式生效，請留意訊息。
+              {testing ? '測試成功，沒有發送通知或安排取貨。' : <>請保存或複製下方訂單編號。<strong className="text-[var(--color-text-primary)]">我們會經 WhatsApp 發訊息到 {createdOrder.phone} 確認這個訂單</strong>，回覆確認後訂單才正式生效，請留意訊息。</>}
             </p>
             <div className="mt-6 border-t border-[var(--color-rule-subtle)] pt-5">
               <div className="text-xs text-[var(--color-text-secondary)]">訂單編號</div>
@@ -1035,7 +1039,7 @@ export default function CustomerBooking() {
                 disabled={submitting}
                 className="mt-6 min-h-[48px] w-full bg-[var(--color-accent-solid)] py-3.5 text-sm font-medium tracking-wide text-[var(--color-accent-on-solid)] transition-colors duration-150 hover:bg-[var(--color-accent-hover)] disabled:opacity-50"
               >
-                {submitting ? '正在提交預約…' : '提交交收預約'}
+                {submitting ? '正在提交預約…' : testing ? '提交測試單並封存' : '提交交收預約'}
               </button>
             </div>
 
