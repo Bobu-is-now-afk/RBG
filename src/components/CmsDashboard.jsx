@@ -36,6 +36,23 @@ const DEFAULT_FILTERS = {
 export default function CmsDashboard() {
   const [authChecked, setAuthChecked] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
+  const [archive, setArchive] = useState(null);
+  const [testError, setTestError] = useState('');
+  async function testing(launch) {
+    setTestError('');
+    try {
+      const res = await fetch(launch ? '/api/admin/test-mode' : '/api/admin/test-orders', {
+        method: launch ? 'POST' : 'GET',
+      });
+      const result = await res.json();
+      if (!res.ok) return setTestError(result.error || '未能載入測試功能');
+      if (launch) window.location.assign('/?showcase&test');
+      else setArchive(result.tests);
+    } catch {
+      setTestError('未能連接伺服器，請稍後再試。');
+    }
+  }
+
   const [passcode, setPasscode] = useState('');
   const [showPasscode, setShowPasscode] = useState(false);
   const [authError, setAuthError] = useState('');
@@ -191,6 +208,7 @@ export default function CmsDashboard() {
   async function handleLogout() {
     await fetch('/api/admin/logout', { method: 'POST' });
     setAuthenticated(false);
+    setArchive(null);
     setOrders([]);
     setStats(null);
     setActiveOrder(null);
@@ -366,6 +384,16 @@ export default function CmsDashboard() {
                   ref={passcodeInputRef}
                   type={showPasscode ? 'text' : 'password'}
                   name="passcode"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  onPaste={event => {
+                    const value = event.clipboardData.getData('text');
+                    if (value !== value.trim() && /^[a-f0-9]{32}$/i.test(value.trim())) {
+                      event.preventDefault();
+                      setPasscode(value.trim());
+                    }
+                  }}
                   autoComplete="current-password"
                   value={passcode}
                   onChange={(e) => setPasscode(e.target.value)}
@@ -393,6 +421,7 @@ export default function CmsDashboard() {
                 className="border-l-2 border-[var(--color-accent-solid)] pl-3 text-xs font-medium text-[var(--color-accent-text)]"
               >
                 {authError}
+                {authError.includes('密碼不正確') && ' 請使用賣家通行密碼，檢查有冇多餘空格或誤貼密碼名稱、識別碼。'}
               </p>
             )}
 
@@ -453,6 +482,9 @@ export default function CmsDashboard() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3 text-xs">
+          <button type="button" className="min-h-10 px-2 underline" onClick={() => testing(true)}>開啟前台測試（15 分鐘）</button>
+          <button type="button" className="min-h-10 px-2 underline" aria-expanded={archive !== null}
+            onClick={() => archive ? setArchive(null) : testing(false)}>測試單封存區</button>
           <button
             type="button"
             onClick={openCreateModal}
@@ -476,6 +508,16 @@ export default function CmsDashboard() {
           </button>
         </div>
       </div>
+      {testError && <p role="alert">{testError}</p>}
+      {archive && <section className="my-4 border p-4 text-sm">
+        <h2 className="font-bold">已封存測試單 · 最近 100 筆</h2>
+        <p>不計入營業額或備貨。只顯示編號、封存時間及金額。</p>
+        {!archive.length && <p>未有測試單</p>}
+        {archive.map(row => <div key={row.code} className="flex flex-wrap justify-between gap-2 border-b py-2">
+          <bdi>{row.code}</bdi><span>{formatDateTime(row.archivedAt)}</span><span>{formatHKD(row.amount)}</span>
+        </div>)}
+      </section>}
+
 
       {/* Asymmetric Financial & Quantity Ledger */}
       {stats && (

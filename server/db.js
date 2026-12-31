@@ -59,15 +59,20 @@ export function createDatabase(dbPath) {
     db.exec('ALTER TABLE orders ADD COLUMN xo_qty INTEGER NOT NULL DEFAULT 0');
   }
 
-  function createOrder(data, initialStatus = 'Not read', sellerNotes = '') {
+  const columns = db.prepare('PRAGMA table_info(orders)').all().map(row => row.name);
+  if (!columns.includes('is_test')) db.exec('ALTER TABLE orders ADD COLUMN is_test INTEGER NOT NULL DEFAULT 0');
+  if (!columns.includes('archived_at')) db.exec('ALTER TABLE orders ADD COLUMN archived_at TEXT');
+
+  function createOrder(data, initialStatus = 'Not read', sellerNotes = '', test = false) {
     const now = new Date().toISOString();
     const status = ORDER_STATUSES.includes(initialStatus) ? initialStatus : 'Not read';
-    let orderCode = generateOrderCode(data.pickupDate);
+    const newCode = () => (test ? 'TEST-' : '') + generateOrderCode(data.pickupDate);
+    let orderCode = newCode();
 
     // Ensure unique code
     const checkStmt = db.prepare('SELECT 1 FROM orders WHERE order_code = ?');
     while (checkStmt.get(orderCode)) {
-      orderCode = generateOrderCode(data.pickupDate);
+      orderCode = newCode();
     }
 
     const pricing = calculateOrderPricing({
@@ -83,8 +88,8 @@ export function createDatabase(dbPath) {
         large_qty, small_qty, xo_qty, total_qty,
         large_subtotal, small_subtotal, delivery_fee, total_amount,
         pickup_date, time_slot, delivery_zone, mtr_line, station,
-        notes, seller_notes, status, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        notes, seller_notes, status, created_at, updated_at, is_test, archived_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
     const result = stmt.run(
@@ -109,14 +114,16 @@ export function createDatabase(dbPath) {
       sellerNotes || '',
       status,
       now,
-      now
+      now,
+      Number(test),
+      test ? now : null
     );
 
-    return getOrderById(result.lastInsertRowid);
+    return mapOrderRow(db.prepare('SELECT * FROM orders WHERE id = ?').get(result.lastInsertRowid));
   }
 
   function getOrderById(id) {
-    const row = db.prepare('SELECT * FROM orders WHERE id = ?').get(id);
+    const row = db.prepare('SELECT * FROM orders WHERE is_test = 0 AND archived_at IS NULL AND id = ?').get(id);
     return mapOrderRow(row);
   }
 
@@ -124,13 +131,13 @@ export function createDatabase(dbPath) {
     const normalizedCode = String(orderCode || '').trim().toUpperCase();
     const normalizedPhone = String(phone || '').replace(/\s|-/g, '').trim();
     const row = db
-      .prepare('SELECT * FROM orders WHERE UPPER(order_code) = ? AND phone = ?')
+      .prepare('SELECT * FROM orders WHERE is_test = 0 AND archived_at IS NULL AND UPPER(order_code) = ? AND phone = ?')
       .get(normalizedCode, normalizedPhone);
     return mapOrderRow(row);
   }
 
   function listOrders(filters = {}) {
-    const where = [];
+    const where = ['is_test = 0 AND archived_at IS NULL'];
     const params = [];
 
     if (filters.status && filters.status !== 'all') {
@@ -233,7 +240,7 @@ export function createDatabase(dbPath) {
         delivery_fee = ?,
         total_amount = ?,
         updated_at = ?
-      WHERE id = ?
+      WHERE is_test = 0 AND archived_at IS NULL AND id = ?
     `).run(
       pricing.status,
       pricing.sellerNotes,
@@ -268,18 +275,18 @@ export function createDatabase(dbPath) {
     const now = new Date().toISOString();
     const placeholders = cleanIds.map(() => '?').join(',');
     const res = db
-      .prepare(`UPDATE orders SET status = ?, updated_at = ? WHERE id IN (${placeholders})`)
+      .prepare(`UPDATE orders SET status = ?, updated_at = ? WHERE is_test = 0 AND archived_at IS NULL AND id IN (${placeholders})`)
       .run(status, now, ...cleanIds);
     return res.changes;
   }
 
   function deleteOrder(id) {
-    const res = db.prepare('DELETE FROM orders WHERE id = ?').run(id);
+    const res = db.prepare('DELETE FROM orders WHERE is_test = 0 AND archived_at IS NULL AND id = ?').run(id);
     return res.changes > 0;
   }
 
   function getDashboardStats() {
-    const allRows = db.prepare('SELECT * FROM orders ORDER BY pickup_date ASC, time_slot ASC').all();
+    const allRows = db.prepare('SELECT * FROM orders WHERE is_test = 0 AND archived_at IS NULL ORDER BY pickup_date ASC, time_slot ASC').all();
     return dashboardStats(allRows);
   }
 
@@ -314,6 +321,9 @@ export function createDatabase(dbPath) {
   return {
     db,
     createOrder,
+    listTests() {
+      return db.prepare('SELECT order_code AS code, archived_at AS archivedAt, total_amount AS amount FROM orders WHERE is_test = 1 ORDER BY archived_at DESC, id DESC LIMIT 100').all();
+    },
     getOrderById,
     lookupOrder,
     listOrders,

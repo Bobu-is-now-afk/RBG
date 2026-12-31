@@ -1,8 +1,8 @@
 import PickupClock from './PickupClock.jsx';
 import StationPicker from './StationPicker.jsx';
-import { createDishFlight } from './dishFlight.js';
+import FestivalPoster from './FestivalPoster.jsx';
 import FestivalRoute from './FestivalRoute.jsx';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   CONTACT_METHODS,
   DEPOSIT_FREE_MAX_QTY,
@@ -37,77 +37,10 @@ const INITIAL_FORM = {
   notes: '',
 };
 
-function FestivalScene({ xo }) {
-  const ring = xo ? '手工 XO 醬　✳　每罐港幣八十元　✳　' : '香港手工蘿蔔糕　✳　新春限定　✳　';
-  return (
-    <div className={xo ? 'scene sauce' : 'scene cake'}>
-      <div className="festival-type" aria-hidden="true">
-        <span>{xo ? '一匙' : '年年'}</span><span>{xo ? '惹味' : '糕升'}</span>
-      </div>
-      <div className="platter">
-        <img src={xo ? '/xo.jpg' : '/turnip-cake.jpg'} alt={xo ? 'XO 醬示意圖' : '香煎蘿蔔糕配 XO 醬，食用示意圖'} />
-        <svg viewBox="0 0 400 400" aria-hidden="true">
-          <defs><path id="rim" d="M200 200m-178 0a178 178 0 1 1 356 0a178 178 0 1 1 -356 0"/></defs>
-          <text><textPath href="#rim" textLength="1117">{ring.repeat(2)}</textPath></text>
-        </svg>
-      </div>
-    </div>
-  );
-}
-
-function FestivalPoster({ paused, setPaused }) {
-  const story = useRef(null);
-  useEffect(() => {
-    const track = story.current;
-    const stage = track.firstElementChild;
-    const paintFlight = createDishFlight(track, stage);
-    let frame;
-    function paint() {
-      const distance = track.offsetHeight - stage.offsetHeight;
-      const progress = -track.getBoundingClientRect().top / Math.max(distance, 1);
-      const mix = paused ? Number(progress >= .5) : Math.min(1, Math.max(0, (progress - .15) / .65));
-      stage.style.setProperty('--mix', mix);
-      if (paused) track.closest('form').removeAttribute('data-flying');
-      else paintFlight();
-    }
-    function schedule() {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(paint);
-    }
-    paint();
-    window.addEventListener('scroll', schedule, { passive: true });
-    window.addEventListener('resize', schedule);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener('scroll', schedule);
-      window.removeEventListener('resize', schedule);
-    };
-  }, [paused]);
-
-  function followPointer(event) {
-    if (paused || event.pointerType !== 'mouse') return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    const x = (event.clientX - rect.left) / rect.width - 0.5;
-    const y = (event.clientY - rect.top) / rect.height - 0.5;
-    event.currentTarget.style.setProperty('--tilt', (x * 18) + 'deg');
-    event.currentTarget.style.setProperty('--lift', (y * 35) + 'px');
-  }
-
-  return (
-    <div className="story" ref={story}>
-      <section className="poster" aria-label="蘿蔔糕與 XO 醬" data-paused={paused} onPointerMove={followPointer}>
-        <FestivalScene xo={false} />
-        <FestivalScene xo />
-        <div className="festival-actions">
-          <a href="#menu">選購商品 ↓</a>
-          <button type="button" onClick={() => setPaused(!paused)}>{paused ? '播放動畫' : '暫停動畫'}</button>
-        </div>
-      </section>
-    </div>
-  );
-}
+const photos = { large: '/cake-large.webp', small: '/cake-small.webp', xo: '/xo.jpg' };
 
 export default function CustomerBooking() {
+  const testing = new URLSearchParams(window.location.search).has('test');
   const showcase = new URLSearchParams(window.location.search).has('showcase');
   const [paused, setPaused] = useState(() => showcase && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [activeTab, setActiveTab] = useState('book'); // 'book' | 'lookup'
@@ -177,7 +110,7 @@ export default function CustomerBooking() {
     setErrors({});
     setSubmitting(true);
     try {
-      const res = await fetch('/api/orders', {
+      const res = await fetch(testing ? '/api/admin/test-orders' : '/api/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(validation.sanitized),
@@ -191,7 +124,7 @@ export default function CustomerBooking() {
         setSubmitError(data.error || '未能提交預約，請檢查網絡後重試。');
         return;
       }
-      setCreatedOrder(data.order);
+      setCreatedOrder(testing ? { ...data.order, customerName: form.customerName, phone: form.phone, notes: form.notes } : data.order);
       setStatusAnnouncement(`預約已提交，訂單編號為 ${data.order.orderCode}。`);
       window.scrollTo({ top: 0, behavior: showcase ? 'instant' : 'smooth' });
     } catch {
@@ -251,6 +184,9 @@ export default function CustomerBooking() {
   return (
     <div className={showcase ? 'shop festival' : 'shop kitchen'} data-still={showcase && paused ? 'yes' : undefined}>
       <div role="status" className="sr-only">{statusAnnouncement}</div>
+      {testing && <div role="status" className="fixed bottom-0 inset-x-0 z-30 bg-black px-2 py-2 text-center text-sm text-white">
+        測試模式 · 不會通知或備貨　<a className="underline" href="/cms">返回後台</a>
+      </div>}
       <header className="shop-head">
         <strong className="font-serif-tc">香港手工蘿蔔糕</strong>
         <nav aria-label="顧客功能">
@@ -437,10 +373,10 @@ export default function CustomerBooking() {
               預約確認 RECEIPT
             </div>
             <h2 className="font-serif-tc mt-2 text-3xl font-bold leading-[1.2] text-[var(--color-text-primary)]">
-              預約申請已收到
+              {testing ? '測試單已封存' : '預約申請已收到'}
             </h2>
             <p className="mt-3 text-sm leading-[1.6] text-[var(--color-text-secondary)]">
-              請保存或複製下方訂單編號。<strong className="text-[var(--color-text-primary)]">我們會經 WhatsApp 發訊息到 {createdOrder.phone} 確認這個訂單</strong>，回覆確認後訂單才正式生效，請留意訊息。
+              {testing ? '測試成功，沒有發送通知或安排取貨。' : <>請保存或複製下方訂單編號。<strong className="text-[var(--color-text-primary)]">我們會經 WhatsApp 發訊息到 {createdOrder.phone} 確認這個訂單</strong>，回覆確認後訂單才正式生效，請留意訊息。</>}
             </p>
             <div className="mt-6 border-t border-[var(--color-rule-subtle)] pt-5">
               <div className="text-xs text-[var(--color-text-secondary)]">訂單編號</div>
@@ -571,16 +507,17 @@ export default function CustomerBooking() {
         >
           {showcase && <>
             <FestivalPoster paused={paused} setPaused={setPaused} />
-            <img className="dish-flight" data-product="large" src="/turnip-cake.jpg" alt="" />
-            <img className="dish-flight" data-product="xo" src="/xo.jpg" alt="" />
+            {Object.entries(photos).map(([key, src]) =>
+              <img key={key} className="dish-flight" data-product={key} src={src} alt="" />)}
             <FestivalRoute paused={paused} setPaused={setPaused} amount={pricing.totalAmount} />
           </>}
           <section className="menu" id="menu">
-            <figure>
-              <img src="/turnip-cake.jpg" alt="香煎蘿蔔糕配 XO 醬，食用示意圖" fetchPriority="high" />
-              <figcaption>食用示意圖</figcaption>
-              {!showcase && <span className="seal" aria-hidden="true">新春<br />手作</span>}
-            </figure>
+            {!showcase && <figure className="cake-pair">
+              <img className="round-tin" src={photos.large} alt="大底蘿蔔糕，圓盒裝" fetchPriority="high" />
+              <img className="small-tin" src={photos.small} alt="細底蘿蔔糕，長方盒裝" fetchPriority="high" />
+              <figcaption>大底圓盒 · 細底長方盒</figcaption>
+              <span className="seal" aria-hidden="true">新春<br />手作</span>
+            </figure>}
             <div className="selection">
               <h1 className="font-serif-tc">{showcase ? '蘿蔔糕與 XO 醬' : '新春糕點預訂'}</h1>
               <p>2027 年 1 月 23 日至 2 月 5 日，港鐵站交收</p>
@@ -596,7 +533,7 @@ export default function CustomerBooking() {
                       data-picked={showcase && qty > 0 ? 'yes' : undefined}
                       className="flex flex-col justify-between gap-4 py-5 sm:flex-row sm:items-center"
                     >
-                      {showcase && <img className="dish" data-dish={key} alt="" src={key === 'xo' ? '/xo.jpg' : '/turnip-cake.jpg'} />}
+                      {showcase && <img className="dish" data-dish={key} alt="" src={photos[key]} />}
                       <div className="item">
                         <label htmlFor={inputId}>{prod.name}</label>
                         <span>{prod.weightLabel}</span>
@@ -749,6 +686,9 @@ export default function CustomerBooking() {
                     {!form.station ? '請選擇車站' : pricing.deliveryFee ? formatHKD(pricing.deliveryFee) : '免費'}
                   </span>
                 </div>
+                {showcase && <div className="station-sign" key={form.mtrLine + form.station} aria-hidden="true">
+                  <span>{form.mtrLine}</span><b>{form.station || '揀車站'}</b>
+                </div>}
                 <StationPicker form={form} stationRef={stationSelectRef} onChange={patch => {
                   setForm(prev => ({ ...prev, ...patch }));
                   setErrors(prev => ({ ...prev, station: undefined, deliveryZone: undefined }));
@@ -920,6 +860,10 @@ export default function CustomerBooking() {
               <span>{displayTime(form.timeSlot)}<br />{form.station ? form.station + '站' : '請選擇車站'}</span>
             </div>}
             <div className="border-t-2 border-b-2 border-[var(--color-border-strong)] bg-[var(--color-bg-surface)] p-6">
+              {showcase && <div className="ticket-items" aria-hidden="true">
+                {Object.entries(photos).map(([key, src]) => form[key + 'Qty'] > 0 &&
+                  <span key={key + form[key + 'Qty']}><img src={src} alt="" />× {form[key + 'Qty']}</span>)}
+              </div>}
               <div className="flex items-baseline justify-between border-b border-[var(--color-rule-subtle)] pb-3">
                 <h3 className="font-serif-tc text-lg font-bold text-[var(--color-text-primary)]">
                   訂單明細
@@ -1035,7 +979,7 @@ export default function CustomerBooking() {
                 disabled={submitting}
                 className="mt-6 min-h-[48px] w-full bg-[var(--color-accent-solid)] py-3.5 text-sm font-medium tracking-wide text-[var(--color-accent-on-solid)] transition-colors duration-150 hover:bg-[var(--color-accent-hover)] disabled:opacity-50"
               >
-                {submitting ? '正在提交預約…' : '提交交收預約'}
+                {submitting ? '正在提交預約…' : testing ? '提交測試單並封存' : '提交交收預約'}
               </button>
             </div>
 

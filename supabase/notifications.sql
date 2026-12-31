@@ -14,6 +14,8 @@ revoke all on public.rbg_discord_jobs from public, anon, authenticated;
 create or replace function public.rbg_enqueue_discord() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
+  if coalesce((to_jsonb(new)->>'is_test')::boolean, false)
+    or to_jsonb(new)->>'archived_at' is not null then return new; end if;
   insert into public.rbg_discord_jobs (order_id, payload)
   values (new.id, jsonb_build_object(
     'order_code', new.order_code, 'large_qty', new.large_qty,

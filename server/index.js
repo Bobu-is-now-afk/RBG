@@ -138,7 +138,8 @@ export function createApp(options = {}) {
   // Admin: login with passcode
   app.post('/api/admin/login', async (req, res) => {
     const { passcode } = req.body || {};
-    if (!expectedPasscode || !safeComparePasscode(passcode, expectedPasscode)) {
+    if (!expectedPasscode) return res.status(503).json({ error: '後台未設定通行密碼，請聯絡管理員。' });
+    if (typeof passcode !== 'string' || !safeComparePasscode(passcode, expectedPasscode)) {
       return res.status(401).json({ error: '密碼不正確，請重新輸入' });
     }
     const token = await db.createSession();
@@ -165,6 +166,36 @@ export function createApp(options = {}) {
     const orders = await db.listOrders(req.query);
     const stats = await db.getDashboardStats();
     res.json({ orders, stats });
+  });
+
+  // The URL only chooses the UI. Both the CMS session and its short-lived
+  // HttpOnly proof are required for writes. Never fall back to a live order.
+  const testProof = (token, until) => crypto.createHmac('sha256', token)
+    .update('test-checkout:' + until).digest('hex');
+  app.post('/api/admin/test-mode', requireAdmin, (req, res) => {
+    const until = Date.now() + 900000;
+    res.cookie('cms_trial', until + '.' + testProof(req.cmsToken, until), {
+      httpOnly: true, secure: Boolean(config.VERCEL), sameSite: 'strict',
+      path: '/api/admin/test-orders', maxAge: 900000,
+    });
+    res.json({ ok: true });
+  });
+
+  app.get('/api/admin/test-orders', requireAdmin, async (_req, res) => {
+    res.json({ tests: await db.listTests() });
+  });
+
+  app.post('/api/admin/test-orders', requireAdmin, async (req, res) => {
+    const [until, proof] = (parseCookies(req.headers.cookie).cms_trial || '').split('.');
+    if (!(Number(until) > Date.now()) || !safeComparePasscode(proof, testProof(req.cmsToken, until))) {
+      return res.status(403).json({ error: '測試模式已過期，請從賣家後台重新開啟。沒有建立訂單。' });
+    }
+    const result = validateOrderInput(req.body || {});
+    if (!result.isValid) return res.status(400).json({ error: '請檢查測試資料', errors: result.errors });
+    const order = await db.createOrder({
+      ...result.sanitized, customerName: 'CMS Test', phone: '', notes: '',
+    }, 'Not read', '', true);
+    res.status(201).json({ order });
   });
 
   // Admin: manually create an order
